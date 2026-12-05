@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.10 - 2026-12-05
+
+- Upload a PC or Mac file to the root of the microSD or to a chosen folder from the Assistant or with `sd-put --card-folder`. The Assistant can share the connection with the remote keyboard during the transfer.
+- Install the updated NanoQL BL616 firmware for your board revision to enable card-wide uploads. Both Complete packages include the v0.3.9 FPGA bitstream, whose overlay displays v0.3.9.
+
 ## v0.3.9 - 2026-09-12
 
 - Adds F11 PNG screenshots while the remote keyboard is active on Windows/macOS/Linux, using the existing serial owner with one capture per press. F6 still exits and F12 still opens the overlay. The Assistant passes its selected screenshot folder to the keyboard session; CLI users can set `keyboard --screenshot-folder`.
