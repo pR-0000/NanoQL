@@ -15,6 +15,7 @@ from nanoql_link import (  # noqa: E402
     CMD_FS_PUT_COMMIT,
     CMD_FS_PUT_DATA,
     NanoQLLink,
+    card_upload_path,
     upload_microdrive_image,
 )
 
@@ -110,6 +111,27 @@ class StalledCommitDriveLink(FakeDriveLink):
 
 
 class DriveUploadTimeoutTests(unittest.TestCase):
+    def test_card_folder_preserves_filename_and_rejects_reserved_paths(self):
+        self.assertEqual(card_upload_path("/", "demo.bin"), "/demo.bin")
+        self.assertEqual(card_upload_path("/Games/QL/", "demo.bin"), "/Games/QL/demo.bin")
+        for folder, name in (("/../Games", "demo.bin"), ("/", "nqltmp.bin"),
+                             ("/NQLBAK.BIN", "demo.bin"), ("Games", "demo.bin")):
+            with self.assertRaises(ValueError):
+                card_upload_path(folder, name)
+
+    def test_card_upload_checks_capability_and_sends_absolute_wire_path(self):
+        link = FakeDriveLink(b"test")
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "demo.bin"
+            source.write_bytes(link.payload)
+            with self.assertRaisesRegex(RuntimeError, "Update.*BL616"):
+                link.filesystem_put(source, "/demo.bin", card=True)
+            self.assertNotIn(CMD_FS_PUT_BEGIN, link.timeouts)
+            with (patch.object(link, "filesystem_info", return_value=(0x7f, 200)),
+                  patch.object(link, "transact", wraps=link.transact) as requests):
+                link.filesystem_put(source, "/demo.bin", card=True)
+            self.assertEqual(requests.call_args_list[0].args[0][9:], b"/demo.bin")
+
     def test_microdrive_image_upload_uses_unmounted_images_folder(self) -> None:
         class Link:
             def __init__(self) -> None:

@@ -154,6 +154,11 @@ TRANSLATIONS = {
         "Debugger": "Débogueur",
         "Connection and remote keyboard": "Connexion et clavier distant",
         "Microdrive synchronization": "Synchronisation Microdrive",
+        "Microdrive and microSD files": "Microdrive et fichiers microSD",
+        "microSD folder (/ for root)": "Dossier microSD (/ pour la racine)",
+        "Choose file and upload": "Choisir un fichier et l’envoyer",
+        "Uploading to microSD": "Envoi sur la microSD",
+        "An existing file with the same name will be replaced.": "Un fichier du même nom sera remplacé.",
         "Microdrive image": "Image Microdrive",
         "Upload MDV without mounting": "Envoyer le MDV sans le monter",
         "Select a Microdrive image": "Choisir une image Microdrive",
@@ -1156,6 +1161,7 @@ class NanoQLSetup(tk.Tk):
         self.mdv_folder = tk.StringVar()
         self.mdv_name = tk.StringVar(value="NANOQL")
         self.mdv_image_path = tk.StringVar()
+        self.card_upload_folder = tk.StringVar(value="/")
         self.screenshot_folder = tk.StringVar(value=str(Path.home() / "Pictures" / "NanoQL"))
         self.binary_path = tk.StringVar()
         self.binary_address = tk.StringVar(value="0x030000")
@@ -1219,6 +1225,7 @@ class NanoQLSetup(tk.Tk):
             "mdv_folder": self.mdv_folder,
             "mdv_name": self.mdv_name,
             "mdv_image_path": self.mdv_image_path,
+            "card_upload_folder": self.card_upload_folder,
             "screenshot_folder": self.screenshot_folder,
             "binary_path": self.binary_path,
             "binary_address": self.binary_address,
@@ -2253,7 +2260,7 @@ class NanoQLSetup(tk.Tk):
         binary = ttk.Frame(notebook, padding=14)
         debugger = ttk.Frame(notebook, padding=14)
         notebook.add(connection, text="Remote control")
-        notebook.add(microdrive, text="Microdrive synchronization")
+        notebook.add(microdrive, text="Microdrive and microSD files")
         notebook.add(binary, text="Program injection")
         notebook.add(debugger, text="Debugger")
         self._build_link_connection_tab(connection)
@@ -2664,6 +2671,30 @@ class NanoQLSetup(tk.Tk):
             "Normal users can copy folders to NanoQL/Microdrives on the microSD and build MDV1 from the F12 overlay without NanoQL Link.",
             columnspan=3, wraplength=720,
         )
+
+        ttk.Label(parent, text="microSD folder (/ for root)").grid(row=6, column=0, sticky="w")
+        ttk.Entry(parent, textvariable=self.card_upload_folder).grid(
+            row=6, column=1, sticky="ew", padx=8
+        )
+        self.upload_card_button = self._button(parent, "Choose file and upload", self.upload_card_file)
+        self.upload_card_button.grid(row=6, column=2)
+        ttk.Label(parent, text="An existing file with the same name will be replaced.").grid(
+            row=7, column=1, columnspan=2, sticky="w", padx=8
+        )
+
+    def upload_card_file(self) -> None:
+        source = filedialog.askopenfilename(title=self._t("Choose file and upload"))
+        if not source:
+            return
+        folder = self.card_upload_folder.get()
+        self.log.focus_set()
+        if self._keyboard_active():
+            self._request_keyboard_operation({
+                "command": "sd-put", "source": source, "folder": folder,
+            }, "Uploading to microSD")
+        else:
+            self._run(self._link_command("sd-put") + [source, "--card-folder", folder],
+                      "Uploading to microSD")
 
     def _path_row(
         self,
@@ -3181,6 +3212,7 @@ class NanoQLSetup(tk.Tk):
             for widget in self.busy_widgets:
                 widget.configure(state="disabled")
             self.sync_microdrive_button.configure(state="normal")
+            self.upload_card_button.configure(state="normal")
             self.screenshot_button.configure(state="normal")
         else:
             for widget in self.busy_widgets:

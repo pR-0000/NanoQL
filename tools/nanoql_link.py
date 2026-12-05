@@ -909,6 +909,19 @@ def remote_path_bytes(value: str, *, allow_empty: bool = False) -> bytes:
     return encoded
 
 
+def card_upload_path(folder: str, filename: str) -> str:
+    directory = folder.replace("\\", "/")
+    if not directory.startswith("/") or "//" in directory:
+        raise ValueError("Enter a microSD folder starting with '/', or '/' for the root.")
+    relative = (directory.rstrip("/") + "/" + filename)[1:]
+    encoded = remote_path_bytes(relative)
+    if any(part.endswith((" ", ".")) or part.startswith(" ") for part in relative.split("/")):
+        raise ValueError("Invalid FAT filename.")
+    if encoded.split(b"/", 1)[0].upper() in (b"NQLTMP.BIN", b"NQLBAK.BIN"):
+        raise ValueError("This name is reserved for microSD transfer recovery.")
+    return "/" + relative
+
+
 def file_crc32(path: Path) -> int:
     checksum = 0
     with path.open("rb") as stream:
@@ -1315,7 +1328,7 @@ class NanoQLLink:
         self.filesystem_info()
         self.transact(bytes((CMD_FS_DELETE,)) + path)
 
-    def filesystem_put(self, source: Path, remote_path: str) -> None:
+    def filesystem_put(self, source: Path, remote_path: str, *, card: bool = False) -> None:
         source = source.expanduser().resolve()
         if not source.is_file():
             raise FileNotFoundError(source)
@@ -1324,7 +1337,12 @@ class NanoQLLink:
         if size > 0xFFFFFFFF:
             raise ValueError("NanoQL Drive1 currently supports files up to 4 GiB.")
         checksum = file_crc32(source)
-        self.filesystem_info()
+        capabilities, _ = self.filesystem_info()
+        if card:
+            if not capabilities & 0x40:
+                raise RuntimeError("Update the NanoQL BL616 firmware to upload anywhere on the microSD.")
+            path = b"/" + path
+        location = path.decode("ascii") if card else "/NanoQL/Drive1/" + path.decode("ascii")
         begin = (
             bytes((CMD_FS_PUT_BEGIN,))
             + size.to_bytes(4, "big")
@@ -1339,7 +1357,7 @@ class NanoQLLink:
         self.serial.timeout = max(float(normal_timeout or 0), 15.0)
         try:
             print(
-                f"[SD PUT 1/4] Opening /NanoQL/Drive1/{remote_path} "
+                f"[SD PUT 1/4] Opening {location} "
                 f"({size} bytes, CRC32 0x{checksum:08x})...",
                 flush=True,
             )
@@ -1421,7 +1439,10 @@ class NanoQLLink:
                         try:
                             response = self.transact(bytes((CMD_FS_PUT_COMMIT,)))
                         except RuntimeError:
-                            remote_size, remote_crc = self.filesystem_crc32(remote_path)
+                            if card:
+                                remote_size, remote_crc = self.filesystem_crc32(remote_path, card=True)
+                            else:
+                                remote_size, remote_crc = self.filesystem_crc32(remote_path)
                             if remote_size != size or remote_crc != checksum:
                                 raise first_error
                             response = (
@@ -1478,9 +1499,11 @@ class NanoQLLink:
         finally:
             self.serial.timeout = normal_timeout
 
-    def filesystem_crc32(self, remote_path: str) -> tuple[int, int]:
+    def filesystem_crc32(self, remote_path: str, *, card: bool = False) -> tuple[int, int]:
         """Read a Drive1 file without storing it and return size and CRC32."""
         path = remote_path_bytes(remote_path)
+        if card:
+            path = b"/" + path
         response = self.transact(bytes((CMD_FS_GET_BEGIN,)) + path)
         if len(response) != 4:
             raise RuntimeError("Invalid NanoQL Drive1 file verification response.")
@@ -2162,7 +2185,7 @@ def service_keyboard_control(link: NanoQLLink, control_file: Path | None,
     result: dict[str, object] = {"id": request_id, "ok": False}
     try:
         command = request.get("command")
-        if command not in ("mdv-sync", "mdv-put", "screenshot"):
+        if command not in ("mdv-sync", "mdv-put", "sd-put", "screenshot"):
             raise ValueError("Unsupported remote-keyboard control command.")
         release_keys()
         if command == "screenshot":
@@ -2170,6 +2193,10 @@ def service_keyboard_control(link: NanoQLLink, control_file: Path | None,
             result["path"] = str(save_screenshot(
                 link, Path(str(request.get("destination", ".")))
             ))
+        elif command == "sd-put":
+            source = Path(str(request["source"]))
+            destination = card_upload_path(str(request["folder"]), source.name)
+            link.filesystem_put(source, destination, card=True)
         elif command == "mdv-sync":
             print("Remote keyboard paused while MDV1 is synchronized...", flush=True)
             synchronize_microdrive(
@@ -3109,6 +3136,7 @@ def main() -> int:
         "sd-put", help="upload a PC file to NanoQL/Drive1"
     )
     sd_put_parser.add_argument("source", type=Path)
+    sd_put_parser.add_argument("--card-folder", help="absolute microSD folder, e.g. / or /Games")
     sd_put_parser.add_argument(
         "destination", nargs="?",
         help="relative Drive1 path (default: source filename)",
@@ -3663,11 +3691,13 @@ def main() -> int:
             if not entries:
                 print("(empty)")
         elif args.command == "sd-put":
-            destination = args.destination or args.source.name
-            print(
-                f"Uploading {args.source} to /NanoQL/Drive1/{destination}..."
-            )
-            link.filesystem_put(args.source, destination)
+            if args.card_folder is not None:
+                if args.destination is not None:
+                    raise ValueError("Choose either a Drive1 destination or --card-folder.")
+                destination = card_upload_path(args.card_folder, args.source.name)
+                link.filesystem_put(args.source, destination, card=True)
+            else:
+                link.filesystem_put(args.source, args.destination or args.source.name)
             print("Upload verified by size and CRC32.")
         elif args.command == "sd-get":
             destination = args.destination or Path(

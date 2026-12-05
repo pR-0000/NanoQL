@@ -135,7 +135,7 @@ python tools/nanoql_link.py --port COMx sd-mkdir demos
 python tools/nanoql_link.py --port COMx sd-delete ancien_bin --yes
 ```
 
-`sd-put` accepte un second argument pour choisir un chemin relatif, par exemple `sd-put programme_bin demos/programme_bin`. Le firmware limite toutes les opérations à `NanoQL/Drive1`. Un upload est d'abord écrit dans un fichier temporaire, vérifié par sa taille et son CRC32, puis renommé.
+`sd-put programme_bin demos/programme_bin` utilise un chemin relatif à `NanoQL/Drive1`. Pour envoyer le fichier sous son nom d’origine ailleurs sur la carte, utilisez `sd-put programme_bin --card-folder /` ou `--card-folder /Jeux/Demos`. Dans l’Assistant, ouvrez **NanoQL Link > Microdrive et fichiers microSD**, indiquez le dossier, puis choisissez le fichier. Les dossiers manquants sont créés et un fichier du même nom est remplacé après vérification de la taille et du CRC32. Cette fonction nécessite le firmware BL616 mis à jour. Démontez les images disque avant de les remplacer.
 
 Pour synchroniser directement un dossier du PC sans retirer la carte, utilisez la commande développeur :
 
@@ -303,7 +303,7 @@ python tools/nanoql_link.py --port COMx sd-mkdir demos
 python tools/nanoql_link.py --port COMx sd-delete old_bin --yes
 ```
 
-Pass a second argument to `sd-put` to select a relative destination such as `sd-put program_bin demos/program_bin`. The firmware confines every operation to `NanoQL/Drive1`. Uploads use a temporary file and are verified by size and CRC32 before the final rename.
+`sd-put program_bin demos/program_bin` uses a path relative to `NanoQL/Drive1`. To keep the source filename and upload elsewhere, use `sd-put program_bin --card-folder /` or `--card-folder /Games/Demos`. In the Assistant, open **NanoQL Link > Microdrive and microSD files**, enter the folder and choose a file. Missing folders are created and an existing file of the same name is replaced after size and CRC32 verification. This feature requires updated BL616 firmware. Unmount disk images before replacing them.
 
 To synchronize a PC folder directly without removing the card, use the developer command:
 

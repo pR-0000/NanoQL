@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <strings.h>
 
 #include <FreeRTOS.h>
 #include "task.h"
@@ -451,14 +452,21 @@ static FRESULT fs_open_retry_locked(FIL *file, const char *path, BYTE mode)
     return result;
 }
 
-static bool fs_make_path(
-    const uint8_t *remote, uint8_t remote_length, char *full_path)
+static bool fs_resolve_path(
+    const uint8_t *remote, uint8_t remote_length, char *full_path, bool allow_card)
 {
+    bool card = allow_card && remote_length && remote[0] == '/';
+    const char *root = card ? CARD_MOUNTPOINT : NANOQL_FS_ROOT;
+    if (card) {
+        ++remote;
+        if (--remote_length == 0)
+            return false;
+    }
     if (remote_length > NANOQL_FS_MAX_REMOTE_PATH)
         return false;
 
-    size_t root_length = strlen(NANOQL_FS_ROOT);
-    memcpy(full_path, NANOQL_FS_ROOT, root_length);
+    size_t root_length = strlen(root);
+    memcpy(full_path, root, root_length);
     if (remote_length == 0) {
         full_path[root_length] = '\0';
         return true;
@@ -480,6 +488,14 @@ static bool fs_make_path(
         }
 
         size_t component_length = index - component_start;
+        if (card && component_length &&
+            (remote[component_start] == ' ' || remote[index - 1] == '.' ||
+             remote[index - 1] == ' '))
+            return false;
+        if (card && component_start == 0 && component_length == 10 &&
+            (!strncasecmp((const char *)remote, "NQLTMP.BIN", 10) ||
+             !strncasecmp((const char *)remote, "NQLBAK.BIN", 10)))
+            return false;
         if (component_length == 0 ||
             (component_length == 1 && remote[component_start] == '.') ||
             (component_length == 2 && remote[component_start] == '.' &&
@@ -494,6 +510,11 @@ static bool fs_make_path(
     return true;
 }
 
+static bool fs_make_path(const uint8_t *remote, uint8_t length, char *path)
+{
+    return fs_resolve_path(remote, length, path, false);
+}
+
 static FRESULT fs_ensure_root_locked(void)
 {
     FRESULT result = fs_mkdir_retry_locked(CARD_MOUNTPOINT "/NanoQL");
@@ -505,11 +526,10 @@ static FRESULT fs_ensure_root_locked(void)
 
 static FRESULT fs_mkdir_tree_locked(char *path)
 {
-    FRESULT result = fs_ensure_root_locked();
-    if (result != FR_OK || strcmp(path, NANOQL_FS_ROOT) == 0)
-        return result;
-
-    size_t root_length = strlen(NANOQL_FS_ROOT);
+    FRESULT result;
+    if (!strcmp(path, CARD_MOUNTPOINT))
+        return FR_OK;
+    size_t root_length = strlen(CARD_MOUNTPOINT);
     for (char *separator = path + root_length + 1; ; ++separator) {
         if (*separator != '/' && *separator != '\0')
             continue;
@@ -532,8 +552,8 @@ static FRESULT fs_ensure_parent_locked(const char *path)
         return FR_INVALID_NAME;
     memcpy(parent, path, length + 1);
     char *separator = strrchr(parent, '/');
-    if (separator == NULL || separator <= parent + strlen(NANOQL_FS_ROOT))
-        return fs_ensure_root_locked();
+    if (separator == NULL)
+        return FR_INVALID_NAME;
     *separator = '\0';
     return fs_mkdir_tree_locked(parent);
 }
@@ -608,7 +628,7 @@ static uint8_t fs_command(
             return fs_error_from_result(result);
         memcpy(response, "NFS1", 4);
         response[4] = 1;    /* protocol version */
-        response[5] = 0x3f; /* files plus automatic MDV1 synchronization */
+        response[5] = 0x7f; /* bit 6: card-root upload and verification */
         response[6] = NANOQL_FS_MAX_REMOTE_PATH;
         memcpy(&response[7], "MD10", 4); /* diagnostic firmware build */
         *response_length = 11;
@@ -669,7 +689,7 @@ static uint8_t fs_command(
     case NANOQL_CMD_FS_PUT_BEGIN:
         if (length < 10 || fs_session != NANOQL_FS_IDLE)
             return length < 10 ? 3 : 22;
-        if (!fs_make_path(&payload[9], (uint8_t)(length - 9), path))
+        if (!fs_resolve_path(&payload[9], (uint8_t)(length - 9), path, true))
             return 21;
         /* Reserve the shared filesystem/SPI path before creating the upload
            file. Keeping the Companion task paused through PUT_DATA and COMMIT
@@ -685,7 +705,7 @@ static uint8_t fs_command(
         if (result == FR_OK) {
             FILINFO existing;
             FRESULT exists = f_stat(path, &existing);
-            if (exists == FR_OK && !(existing.fattrib & AM_DIR) &&
+            if (payload[9] != '/' && exists == FR_OK && !(existing.fattrib & AM_DIR) &&
                 existing.fsize == read_be32(&payload[1])) {
                 /* MDV images rebuilt from a folder retain their physical
                    size. Updating the existing cluster chain in place avoids
@@ -694,7 +714,7 @@ static uint8_t fs_command(
                 result = fs_open_retry_locked(
                     &fs_file, path, FA_READ | FA_WRITE);
                 fs_direct_update = result == FR_OK;
-            } else if (force_direct_update &&
+            } else if (payload[9] != '/' && force_direct_update &&
                        (exists == FR_NO_FILE || exists == FR_NO_PATH)) {
                 /* A freshly prepared card has no MDV1.mdv yet. Create the
                    final file directly so it still uses inline verification
@@ -703,7 +723,7 @@ static uint8_t fs_command(
                     &fs_file, path,
                     FA_CREATE_ALWAYS | FA_READ | FA_WRITE);
                 fs_direct_update = result == FR_OK;
-            } else if (force_direct_update && exists == FR_OK &&
+            } else if (payload[9] != '/' && force_direct_update && exists == FR_OK &&
                        !(existing.fattrib & AM_DIR)) {
                 /* Recover a partial image left by an interrupted older
                    firmware. This is the only case that changes its chain. */
@@ -711,7 +731,7 @@ static uint8_t fs_command(
                     &fs_file, path,
                     FA_CREATE_ALWAYS | FA_READ | FA_WRITE);
                 fs_direct_update = result == FR_OK;
-            } else if (force_direct_update && exists == FR_OK) {
+            } else if (force_direct_update && exists == FR_OK && (existing.fattrib & AM_DIR)) {
                 result = FR_DENIED;
             } else if (exists != FR_OK && exists != FR_NO_FILE &&
                        exists != FR_NO_PATH) {
@@ -915,7 +935,7 @@ static uint8_t fs_command(
     case NANOQL_CMD_FS_GET_BEGIN:
         if (length < 2 || fs_session != NANOQL_FS_IDLE)
             return length < 2 ? 3 : 22;
-        if (!fs_make_path(&payload[1], (uint8_t)(length - 1), path))
+        if (!fs_resolve_path(&payload[1], (uint8_t)(length - 1), path, true))
             return 21;
         sdc_lock();
         result = fs_open_retry_locked(&fs_file, path, FA_READ);
