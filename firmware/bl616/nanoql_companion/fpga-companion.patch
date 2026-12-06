@@ -49,7 +49,7 @@ index 3dbe4a0..e87f93a 100644
  include $(BL_SDK_BASE)/project.build
  
 diff --git a/src/bl616/mcu_hw.c b/src/bl616/mcu_hw.c
-index f7d5c21..ec9a025 100644
+index f7d5c21..8b452d5 100644
 --- a/src/bl616/mcu_hw.c
 +++ b/src/bl616/mcu_hw.c
 @@ -27,11 +27,13 @@
@@ -66,15 +66,45 @@ index f7d5c21..ec9a025 100644
  #include "bflb_dma.h"
  #include "bflb_gpio.h"
  #include "bflb_wdg.h"
-@@ -294,6 +296,7 @@ USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t hid_buffer[CONFIG_USBHOST_MAX_HID
+@@ -184,7 +186,7 @@ static void mcu_hw_jtag_init(void);
+ #include <queue.h>
+ #include <hardware/bl616.h>
+ 
+-#define MAX_REPORT_SIZE   8
++#define MAX_REPORT_SIZE   64
+ #define XBOX_REPORT_SIZE 20
+ 
+ #define STATE_NONE      0 
+@@ -292,8 +294,10 @@ static struct usb_config {
+ 
+ USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t hid_buffer[CONFIG_USBHOST_MAX_HID_CLASS][MAX_REPORT_SIZE];
  USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t xbox_buffer[CONFIG_USBHOST_MAX_XBOX_CLASS][XBOX_REPORT_SIZE];
- USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t report_desc[CONFIG_USBHOST_MAX_HID_CLASS][128];
+-USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t report_desc[CONFIG_USBHOST_MAX_HID_CLASS][128];
++// Only the hub enumeration task fetches and parses this descriptor.
++USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX static uint8_t report_desc[1024];
  USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t dummy_report[20];
 +USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t keyboard_led_report[CONFIG_USBHOST_MAX_HID_CLASS];
  
  uint8_t byteScaleAnalog(int16_t xbox_val)
  {
-@@ -332,6 +335,30 @@ bool mcu_hw_hid_present(void) {
+@@ -307,14 +311,14 @@ uint8_t byteScaleAnalog(int16_t xbox_val)
+ void usbh_hid_callback(void *arg, int nbytes) {
+   struct hid_info_S *hid = (struct hid_info_S *)arg;
+ 
+-  xSemaphoreGiveFromISR(hid->sem, NULL);
+   hid->nbytes = nbytes;
++  xSemaphoreGiveFromISR(hid->sem, NULL);
+ }  
+ 
+ void usbh_xbox_callback(void *arg, int nbytes) {
+   struct xbox_info_S *xbox = (struct xbox_info_S *)arg;
+-    xSemaphoreGiveFromISR(xbox->sem, NULL);
+     xbox->nbytes = nbytes;
++    xSemaphoreGiveFromISR(xbox->sem, NULL);
+ }  
+ 
+ bool mcu_hw_hid_present(void) {
+@@ -332,6 +336,30 @@ bool mcu_hw_hid_present(void) {
    return false;
    }  
  
@@ -105,7 +135,37 @@ index f7d5c21..ec9a025 100644
  
  static void xbox_parse(struct xbox_info_S *xbox) {
  
-@@ -488,6 +515,9 @@ static void usbh_hid_client_thread(void *argument) {
+@@ -401,6 +429,16 @@ static void xbox_parse(struct xbox_info_S *xbox) {
+ 
+ // each HID client gets itws own thread which submits urbs
+ // and waits for the interrupt to succeed
++static uint8_t firestorm_b311_state(const uint8_t *report) {
++  // B311: signed left X/Y, clockwise eight-way hat (0xf = released).
++  static const uint8_t hat[8] = {8, 9, 1, 5, 4, 6, 2, 10};
++  unsigned h = report[1] >> 4;
++  int x = (int8_t)report[2], y = (int8_t)report[3];
++  uint8_t directions = h < 8 ? hat[h] :
++    ((x > 64) | ((x < -64) << 1) | ((y > 64) << 2) | ((y < -64) << 3));
++  return directions | ((report[0] & 15) ? 16 : 0);
++}
++
+ static void usbh_hid_client_thread(void *argument) {
+   struct hid_info_S *hid = (struct hid_info_S *)argument;
+ 
+@@ -417,12 +455,6 @@ static void usbh_hid_client_thread(void *argument) {
+ 
+   const UsbGamepadMap *map;
+ 
+-  if (hid->report.type == REPORT_TYPE_JOYSTICK) {
+-    usb_debugf("HID client #%d: trying to allocate joystick", hid->index);
+-    hid->hid_state.joystick.js_index = hid_allocate_joystick();
+-    usb_debugf("  -> joystick %d", hid->hid_state.joystick.js_index);
+-  }
+-
+   
+   if (hid->report.type == REPORT_TYPE_JOYSTICK)
+   {
+@@ -488,6 +520,9 @@ static void usbh_hid_client_thread(void *argument) {
  
    usb_debugf("HID client #%d: entering hid thread loop", hid->index);
  
@@ -115,7 +175,159 @@ index f7d5c21..ec9a025 100644
    while (1) {
      if (hid->stop)
        break;
-@@ -1037,10 +1067,41 @@ void mcu_hw_spi_begin(void) {
+@@ -529,7 +564,28 @@ static void usbh_hid_client_thread(void *argument) {
+       break;
+ 
+     if (hid->nbytes > 0) {
+-      hid_parse(&hid->report, &hid->hid_state, hid->buffer, hid->nbytes);
++      if (vendor_id == 0x044f && product_id == 0xb311 &&
++          hid->report.type == REPORT_TYPE_JOYSTICK && hid->nbytes == 6) {
++        struct hid_joystick_state_S *js = &hid->hid_state.joystick;
++        uint8_t state = firestorm_b311_state(hid->buffer);
++        if (state != js->last_state) {
++          js->last_state = state;
++          bool menu_visible = osd_is_visible();
++          if (menu_visible)
++            menu_joystick_state(state);
++          mcu_hw_spi_begin();
++          mcu_hw_spi_tx_u08(SPI_TARGET_HID);
++          mcu_hw_spi_tx_u08(SPI_HID_JOYSTICK);
++          mcu_hw_spi_tx_u08(js->js_index);
++          mcu_hw_spi_tx_u08(menu_visible ? 0 : state);
++          mcu_hw_spi_tx_u08(hid->buffer[2] ^ 0x80);
++          mcu_hw_spi_tx_u08(hid->buffer[3] ^ 0x80);
++          mcu_hw_spi_tx_u08(0);
++          mcu_hw_spi_end();
++        }
++      } else {
++        hid_parse(&hid->report, &hid->hid_state, hid->buffer, hid->nbytes);
++      }
+     }
+ 
+     hid->nbytes = 0;
+@@ -547,10 +603,6 @@ static void usbh_hid_client_thread(void *argument) {
+   }
+ 
+   usb_debugf("HID client #%d: stopping", hid->index);
+-  if (hid->hid_state.joystick.js_index != NO_JOYSTICK) {
+-    hid_release_joystick(hid->hid_state.joystick.js_index);
+-    hid->hid_state.joystick.js_index = NO_JOYSTICK;
+-  }
+   hid->task_handle = NULL;
+   vTaskDelete(NULL);
+ }
+@@ -772,6 +824,16 @@ static void usbh_xbox_client_thread(void *argument) {
+   vTaskDelete(NULL);
+ }
+ 
++static int select_boot_keyboard(struct usbh_hid *hid) {
++  // The SDK helper hard-codes interface zero, which can be a mouse on a composite device.
++  struct usb_setup_packet setup = {
++    .bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE,
++    .bRequest = HID_REQUEST_SET_PROTOCOL,
++    .wValue = 0, .wIndex = hid->intf, .wLength = 0
++  };
++  return usbh_control_transfer(hid->hport, &setup, NULL);
++}
++
+ void usbh_hid_run(struct usbh_hid *hid_class)
+ {
+   struct usb_config *usb = &usb_config;
+@@ -793,25 +855,38 @@ void usbh_hid_run(struct usbh_hid *hid_class)
+     mcu_hw_spi_end();
+ 
+   if (driver_name && strcmp(driver_name, "hid") == 0) {
++    // The hub may reuse this minor immediately after unplugging a device.
++    for (unsigned n = 0; usb->hid_info[i].task_handle && n < 100; ++n)
++      vTaskDelay(1);
++    if (usb->hid_info[i].task_handle) return;
++    xSemaphoreTake(usb->hid_info[i].sem, 0);
++    usb->hid_info[i].nbytes = 0;
+     usb->hid_info[i].class = hid_class;
+ 
+     usb_debugf("NEW HID %d", i);
+     memset(&usb->hid_info[i].report, 0, sizeof(usb->hid_info[i].report));
+ 
+-    int rep_desc = usbh_hid_get_report_descriptor(hid_class, report_desc[i], 1024);
+-    if (rep_desc < 0)
+-    {
+-      usb_debugf("usbh_hid_get_report_descriptor issue");
+-      usb->hid_info[i].state = STATE_FAILED;
+-      return;
+-    }
+-
+-    if (!parse_report_descriptor(report_desc[i], (uint16_t)rep_desc, &usb->hid_info[i].report, NULL))
+-    {
+-      usb->hid_info[i].state = STATE_FAILED;
+-      return;
++    hid_report_t *report = &usb->hid_info[i].report;
++    if (hid_class->hport->config.intf[hid_class->intf].altsetting[0].intf_desc.bInterfaceSubClass == HID_SUBCLASS_BOOTIF &&
++        hid_class->protocol == HID_PROTOCOL_KEYBOARD &&
++        select_boot_keyboard(hid_class) >= 0) {
++      report->type = REPORT_TYPE_KEYBOARD;
++      report->report_size = 8;
++    } else {
++      int rep_desc = usbh_hid_get_report_descriptor(hid_class, report_desc, sizeof(report_desc));
++      if (rep_desc <= 0 || (unsigned)rep_desc > sizeof(report_desc) ||
++          hid_class->report_size > sizeof(report_desc) ||
++          !parse_report_descriptor(report_desc, (uint16_t)rep_desc, report, NULL) ||
++          !report->report_size ||
++          report->report_size + !!report->report_id_present > MAX_REPORT_SIZE) {
++        usb->hid_info[i].state = STATE_FAILED;
++        return;
++      }
+     }
+ 
++    memset(&usb->hid_info[i].hid_state, 0, sizeof(usb->hid_info[i].hid_state));
++    if (usb->hid_info[i].report.type == REPORT_TYPE_JOYSTICK)
++      usb->hid_info[i].hid_state.joystick.js_index = hid_allocate_joystick();
+     usb->hid_info[i].stop = 0;
+     usb->hid_info[i].state = STATE_DETECTED;
+   }
+@@ -823,13 +898,15 @@ void usbh_hid_run(struct usbh_hid *hid_class)
+ void usbh_hid_stop(struct usbh_hid *hid_class)
+ {
+   uint8_t i = hid_class->minor;
+-  usb_config.hid_info[i].stop = 1;
+-
+-  if (usb_config.hid_info[i].hid_state.joystick.js_index != NO_JOYSTICK)
++  struct hid_info_S *hid = &usb_config.hid_info[i];
++  hid->stop = 1;
++  if (hid->state == STATE_DETECTED && hid->report.type == REPORT_TYPE_JOYSTICK)
+   {
+-    hid_release_joystick(usb_config.hid_info[i].hid_state.joystick.js_index);
+-    usb_config.hid_info[i].hid_state.joystick.js_index = NO_JOYSTICK;
++    hid_release_joystick(hid->hid_state.joystick.js_index);
++    hid->hid_state.joystick.js_index = NO_JOYSTICK;
+   }
++  hid->state = STATE_NONE;
++  xSemaphoreGive(hid->sem);
+ }
+ 
+ void usbh_xbox_run(struct usbh_xbox *xbox_class) {
+@@ -856,6 +933,8 @@ void usbh_xbox_run(struct usbh_xbox *xbox_class) {
+     }
+ #endif
+     
++    usb->xbox_info[i].js_index = hid_allocate_joystick();
++    usb->xbox_info[i].last_state = 0;
+     usb->xbox_info[i].stop = 0;
+     usb->xbox_info[i].state = STATE_DETECTED;
+   }
+@@ -867,6 +946,12 @@ void usbh_xbox_run(struct usbh_xbox *xbox_class) {
+ void usbh_xbox_stop(struct usbh_xbox *xbox_class) {
+   uint8_t i = xbox_class->minor;
+   usb_config.xbox_info[i].stop = 1;
++  if (usb_config.xbox_info[i].state == STATE_DETECTED) {
++    hid_release_joystick(usb_config.xbox_info[i].js_index);
++    usb_config.xbox_info[i].js_index = NO_JOYSTICK;
++  }
++  usb_config.xbox_info[i].state = STATE_NONE;
++  xSemaphoreGive(usb_config.xbox_info[i].sem);
+ }
+ 
+ static struct bflb_device_s *usb_dev;
+@@ -1037,10 +1122,41 @@ void mcu_hw_spi_begin(void) {
    bflb_gpio_reset(gpio, SPI_PIN_CSN);
  }
  
@@ -157,7 +369,7 @@ index f7d5c21..ec9a025 100644
  void mcu_hw_spi_end(void) {
    bflb_gpio_set(gpio, SPI_PIN_CSN);
    xSemaphoreGive(spi_sem);
-@@ -1352,9 +1413,23 @@ void mcu_hw_init(void) {
+@@ -1352,9 +1468,23 @@ void mcu_hw_init(void) {
  #ifdef ENABLE_JTAG
    mcu_hw_jtag_init();
  #endif
@@ -183,7 +395,7 @@ index f7d5c21..ec9a025 100644
  }
  
  void stop_hid(void) {
-@@ -1385,7 +1460,7 @@ void mcu_hw_reset(void) {
+@@ -1385,7 +1515,7 @@ void mcu_hw_reset(void) {
    struct bflb_wdg_config_s wdg_cfg;
    wdg_cfg.clock_source = WDG_CLKSRC_32K;
    wdg_cfg.clock_div = 31;
@@ -192,7 +404,7 @@ index f7d5c21..ec9a025 100644
    wdg_cfg.mode = WDG_MODE_RESET;
  
    wdg = bflb_device_get_by_name("watchdog0");
-@@ -1393,6 +1468,11 @@ void mcu_hw_reset(void) {
+@@ -1393,6 +1523,11 @@ void mcu_hw_reset(void) {
    bflb_wdg_init(wdg, &wdg_cfg);
    bflb_wdg_start(wdg);
  
@@ -349,7 +561,7 @@ index bf062aa..21409f7 100644
  
  #endif // GOWIN_H
 diff --git a/src/hid.c b/src/hid.c
-index f58198b..35dbdd8 100644
+index f58198b..18f5442 100644
 --- a/src/hid.c
 +++ b/src/hid.c
 @@ -16,6 +16,25 @@
@@ -378,7 +590,24 @@ index f58198b..35dbdd8 100644
  
  uint8_t hid_allocate_joystick(void) {
    uint8_t idx;
-@@ -38,6 +57,14 @@ static void kbd_tx(uint8_t byte) {
+@@ -26,6 +45,16 @@ uint8_t hid_allocate_joystick(void) {
+ }
+ 
+ void hid_release_joystick(uint8_t idx) {
++  if (idx >= 8 || !(joystick_map & (1u << idx))) return;
++  mcu_hw_spi_begin();
++  mcu_hw_spi_tx_u08(SPI_TARGET_HID);
++  mcu_hw_spi_tx_u08(SPI_HID_JOYSTICK);
++  mcu_hw_spi_tx_u08(idx);
++  mcu_hw_spi_tx_u08(0);
++  mcu_hw_spi_tx_u08(128);
++  mcu_hw_spi_tx_u08(128);
++  mcu_hw_spi_tx_u08(0);
++  mcu_hw_spi_end();
+   joystick_map &= ~(1<<idx);
+   usb_debugf("Releasing joystick %d (map = %02x)", idx, joystick_map);
+ }
+@@ -38,6 +67,14 @@ static void kbd_tx(uint8_t byte) {
    mcu_hw_spi_end();
  }
  
@@ -393,7 +622,7 @@ index f58198b..35dbdd8 100644
  void get_keyboard_change(const unsigned char* a, const unsigned char* b, int start ,int length, unsigned char* res) {
    int i1, i2;
    int res_len = 0;
-@@ -106,7 +133,8 @@ void newkbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid
+@@ -106,7 +143,8 @@ void newkbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid
          {
            // check if the reported key is the OSD activation hotkey
            // and suppress reporting it to the core
@@ -403,7 +632,7 @@ index f58198b..35dbdd8 100644
  //        kbd_tx(0x80 | core_map_key(keyboard_change[0][i]));
            kbd_tx(0x80 | (0x3f & keyboard_change[0][i]));
          }
-@@ -130,16 +158,20 @@ void newkbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid
+@@ -130,16 +168,20 @@ void newkbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid
          // Caution: Since the OSD closes on the press event, the following
          // release event will be sent into the core. The core should thus
          // cope with release events that did not have a press event before
@@ -427,7 +656,7 @@ index f58198b..35dbdd8 100644
            {
              // check if cursor up/down or space has been pressed
              if (keyboard_change[1][i] == 0x51)
-@@ -161,6 +190,13 @@ void newkbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid
+@@ -161,6 +203,13 @@ void newkbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid
      }   
    }
  
@@ -441,7 +670,7 @@ index f58198b..35dbdd8 100644
    memcpy(state->last_report, buffer, 8);
  }
  
-@@ -180,23 +216,6 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
+@@ -180,23 +229,6 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
    // we expect boot mode packets which are exactly 8 bytes long
    if(nbytes != 8) return;
  
@@ -465,7 +694,7 @@ index f58198b..35dbdd8 100644
    // check if regular keys have changed
    // key released?
    for(int i=0;i<6;i++) {
-@@ -208,7 +227,8 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
+@@ -208,7 +240,8 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
        if(!osd_is_visible() ) {
          // check if the reported key is the OSD activation hotkey
          // and suppress reporting it to the core
@@ -475,7 +704,7 @@ index f58198b..35dbdd8 100644
            //kbd_tx(0x80 | state->last_report[2+i]);
            kbd_tx_hid_ps2_break(state->last_report[2+i], 0);
        } else
-@@ -216,6 +236,19 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
+@@ -216,6 +249,19 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
      }
    }
  
@@ -495,7 +724,7 @@ index f58198b..35dbdd8 100644
    // key pressed?
    for(int i=0;i<6;i++) {
      // process all slots that are used in current report
-@@ -233,17 +266,21 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
+@@ -233,17 +279,21 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
        // Caution: Since the OSD closes on the press event, the following
        // release event will be sent into the core. The core should thus
        // cope with release events that did not have a press event before
@@ -520,7 +749,7 @@ index f58198b..35dbdd8 100644
            // check if cursor up/down or space has been pressed
            if(buffer[2+i] == 0x51) msg = MENU_EVENT_DOWN;
            if(buffer[2+i] == 0x52) msg = MENU_EVENT_UP;
-@@ -258,6 +292,11 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
+@@ -258,6 +308,11 @@ void kbd_parse(__attribute__((unused)) const hid_report_t *report, struct hid_kb
        if(msg) menu_notify(msg);
      }
    }

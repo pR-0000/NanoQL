@@ -18,6 +18,8 @@ Le projet privilégie la fidélité matérielle : CPU 68000, timings vidéo nati
 - vidéo QL 4/8 couleurs sur HDMI, pixels non carrés corrigés à environ 4,4:3 et profils 50/60 Hz ;
 - son QL et carte QSound optionnelle mixés sur HDMI ;
 - clavier USB QWERTY/AZERTY et clavier distant par NanoQL Link ;
+- depuis la v0.3.11, installez le BL616 NanoQL de votre révision **et** le bitstream FPGA pour jouer sur le hub USB. La Thrustmaster Firestorm `044F:B311` dispose d'un profil dédié ;
+- deux manettes USB en mode autonome : sur le hub OTG, branchez d'abord celle du joueur 1 (CTL1), puis celle du joueur 2 (CTL2). Si elles sont déjà branchées au démarrage, l'ordre de détection du hub décide. Les jeux lisent les quatre directions et le tir sans pilote QDOS. Pour vérifier les deux ports, maintenez le tir et tapez `PRINT KEYROW(1),KEYROW(0)` : le tir seul vaut 64 pour CTL1 et 32 pour CTL2. Relâchez les commandes avant de débrancher une manette ;
 - overlay `F12` pour les ROM, la RAM, le CPU, la vidéo et les supports, avec pause `F9` et capture PNG autonome sur microSD ;
 - images QL-SD en lecture ;
 - Microdrive QLAY lisible et inscriptible ;
@@ -121,13 +123,13 @@ Sur le QL original de 128 Kio, `RESPR(65536)` peut normalement produire `Out of 
 
 | Ressource |            Utilisation |
 | --------- | ---------------------: |
-| Logique   | 16 814 / 20 736 (82 %) |
-| LUT       |                 15 736 |
-| Registres |                  7 552 |
+| Logique   | 16 881 / 20 736 (82 %) |
+| LUT       |                 15 804 |
+| Registres |                  7 566 |
 | BSRAM     |         21 / 46 (46 %) |
 | DSP       |               0,5 / 24 |
 
-Le domaine système fonctionne à 48 MHz avec un Fmax estimé de 50,877 MHz. Le domaine HDMI fonctionne à 74,25 MHz avec un Fmax estimé de 74,255 MHz. L'analyse de puissance Gowin estime 328,005 mW et une température de jonction de 34,788 °C à 25 °C ambiants ; ces valeurs dépendent des hypothèses d'activité de l'outil et ne remplacent pas une mesure physique.
+Le domaine système fonctionne à 48 MHz avec un Fmax estimé de 52,134 MHz. Le domaine HDMI fonctionne à 74,25 MHz avec un Fmax estimé de 74,513 MHz. L'analyse de puissance Gowin estime 328,053 mW et une température de jonction de 34,789 °C à 25 °C ambiants ; ces valeurs dépendent des hypothèses d'activité de l'outil et ne remplacent pas une mesure physique.
 
 ## English
 
@@ -143,6 +145,8 @@ The project emphasizes hardware fidelity: the 68000 CPU, native video timing, RA
 - QL 4/8-colour HDMI video with corrected non-square pixels at approximately 4.4:3 and 50/60 Hz profiles;
 - QL sound and optional QSound card mixed into HDMI;
 - QWERTY/AZERTY USB keyboard and NanoQL Link remote keyboard;
+- starting with v0.3.11, install both your revision's NanoQL BL616 firmware **and** the FPGA bitstream to play through the USB hub. The Thrustmaster Firestorm `044F:B311` has a dedicated profile;
+- two USB gamepads in standalone mode: on the OTG hub, plug in player one's pad first (CTL1), then player two's (CTL2). Pads already connected at startup follow hub enumeration order. Games read four directions and fire without a QDOS driver. To check both ports, hold fire when executing `PRINT KEYROW(1),KEYROW(0)`: fire alone reads 64 on CTL1 and 32 on CTL2. Release controls before unplugging a pad;
 - `F12` overlay for ROMs, RAM, CPU, video, and media, with F9 pause and autonomous PNG capture to microSD;
 - read-only QL-SD images;
 - readable and writable QLAY Microdrive cartridges;
@@ -246,13 +250,13 @@ On an original 128 KiB QL, `RESPR(65536)` can normally report `Out of Memory`: Q
 
 | Resource  |                 Usage |
 | --------- | --------------------: |
-| Logic     | 16,782 / 20,736 (81%) |
-| LUT       |                15,706 |
-| Registers |                 7,550 |
+| Logic     | 16,881 / 20,736 (82%) |
+| LUT       |                15,804 |
+| Registers |                 7,566 |
 | BSRAM     |         21 / 46 (46%) |
 | DSP       |              0.5 / 24 |
 
-The system domain runs at 48 MHz with an estimated Fmax of 50.877 MHz. The HDMI domain runs at 74.25 MHz with an estimated Fmax of 74.255 MHz. Gowin power analysis estimates 327.989 mW and a 34.787 °C junction temperature at 25 °C ambient; these values depend on the tool's activity assumptions and do not replace physical measurement.
+The system domain runs at 48 MHz with an estimated Fmax of 52.134 MHz. The HDMI domain runs at 74.25 MHz with an estimated Fmax of 74.513 MHz. Gowin power analysis estimates 328.053 mW and a 34.789 °C junction temperature at 25 °C ambient; these values depend on the tool's activity assumptions and do not replace physical measurement.
 
 ## Credits and licenses
 

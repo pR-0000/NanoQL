@@ -10,7 +10,7 @@ class CompanionControlTests(unittest.TestCase):
         xml = (REPOSITORY / "src" / "companion" / "nanoql.xml").read_text(
             encoding="utf-8"
         )
-        self.assertIn('<menu label="NanoQL v0.3.9">', xml)
+        self.assertIn('<menu label="NanoQL v0.3.11">', xml)
         self.assertIn('<list label="Execution:" id="P" default="0">', xml)
         self.assertIn('<listentry label="Running" value="0"/>', xml)
         self.assertIn('<listentry label="Paused" value="1"/>', xml)

@@ -40,6 +40,7 @@ $sdArbiterOutput = Join-Path $env:TEMP "nanoql_sd_request_arbiter.vvp"
 $zx8301Output = Join-Path $env:TEMP "nanoql_zx8301.vvp"
 $qsoundOutput = Join-Path $env:TEMP "nanoql_qsound.vvp"
 $companionHidOutput = Join-Path $env:TEMP "nanoql_companion_hid.vvp"
+$joystickOutput = Join-Path $env:TEMP "nanoql_usb_joysticks.vvp"
 $companionHidDelayOutput = Join-Path $env:TEMP "nanoql_companion_hid_delay.vvp"
 $ws2812Output = Join-Path $env:TEMP "nanoql_ws2812_status.vvp"
 $hdmiWindowOutput = Join-Path $env:TEMP "nanoql_hdmi_window.vvp"
@@ -135,6 +136,13 @@ if ($LASTEXITCODE -ne 0) {
 if ($LASTEXITCODE -ne 0) {
     throw "Companion HID simulation failed."
 }
+
+& $iverilog -g2012 -s tb_usb_joysticks -o $joystickOutput `
+    (Join-Path $projectRoot "tests\tb_usb_joysticks.sv") `
+    (Join-Path $projectRoot "src\companion\ql_companion_hid.sv")
+if ($LASTEXITCODE -ne 0) { throw "USB joystick simulation compilation failed." }
+& $vvp $joystickOutput
+if ($LASTEXITCODE -ne 0) { throw "USB joystick simulation failed." }
 
 & $iverilog -g2012 -s tb_ql_companion_hid_mod_delay `
     -o $companionHidDelayOutput `

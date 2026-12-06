@@ -110,7 +110,7 @@ La capture d'écran est réaliste. La vidéo est un objectif expérimental : ell
 - Mesurer ultérieurement VBL, VSYNC, contention et accès mémoire sur un QL réel avec un analyseur logique afin de dépasser la fidélité fonctionnelle actuelle et de valider les écarts électriques restants.
 - Remplacer progressivement les autres approximations restantes par les chemins fidèles de QL_MiSTer.
 - Resynchroniser de façon optionnelle les modifications d'une image Microdrive vers son dossier source.
-- Ajouter les joysticks USB et les entrées GPIO du futur PCB.
+- Joystick USB et clavier sur hub validés avec une Firestorm sur révision 3923. Reste à tester deux manettes physiques simultanément et à ajouter les entrées GPIO du futur PCB.
 - Exposer les ports série QL par USB CDC lorsque cela peut être fait fidèlement.
 - Ajouter un écran de diagnostic OSD pour RAM, ROM, IPC, SDRAM, QL-SD et firmware Companion.
 - Ajouter des profils de configuration exportables afin de partager facilement une combinaison ROM, RAM, CPU, vidéo et disque.
@@ -241,7 +241,7 @@ Screenshots are realistic. Video recording is experimental because it depends on
 - Later measure VBL, VSYNC, contention, and memory accesses on a physical QL with a logic analyzer to move beyond current functional fidelity and validate the remaining electrical differences.
 - Progressively replace the remaining approximations with faithful QL_MiSTer paths.
 - Optionally synchronize changes from a Microdrive image back to its source folder.
-- Add USB joysticks and GPIO inputs for the future carrier PCB.
+- USB joystick and hub keyboard validated with a Firestorm on revision 3923. Test two physical controllers simultaneously and add GPIO inputs for the future carrier PCB.
 - Expose QL serial ports over USB CDC where this can be implemented faithfully.
 - Add an OSD diagnostics page for RAM, ROM, IPC, SDRAM, QL-SD, and Companion firmware.
 - Add exportable profiles combining ROM, RAM, CPU, video, and disk settings.

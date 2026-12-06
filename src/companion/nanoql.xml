@@ -28,7 +28,7 @@
       <set id="S" value="1"/>
     </action>
   </actions>
-  <menu label="NanoQL v0.3.9">
+  <menu label="NanoQL v0.3.11">
     <list label="Execution:" id="P" default="0">
       <listentry label="Running" value="0"/>
       <listentry label="Paused" value="1"/>

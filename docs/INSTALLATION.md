@@ -13,6 +13,8 @@ Matériel minimal :
 
 Un clavier USB et un hub OTG sont facultatifs.
 
+Pour jouer avec des manettes USB, installez le BL616 NanoQL de votre révision et le FPGA v0.3.11 ou ultérieur. Démarrez ensuite en mode autonome (sans activer NanoQL Link). Sur le hub OTG, branchez la manette du joueur 1 en premier, puis celle du joueur 2. Le clavier peut rester branché. Avec la Firestorm `044F:B311`, utilisez le stick gauche ou la croix pour les directions.
+
 NanoQL ne distribue pas les ROM. Préparez :
 
 - une ROM QL légale de 48 ou 64 Kio depuis une source telle que [l'archive des ROM QL](https://sinclairql.net/djw/qlrom/index.html) ;
@@ -193,6 +195,8 @@ Minimal hardware:
 - data-capable USB-C cable.
 
 A USB keyboard and OTG hub are optional.
+
+For USB gamepads, install the NanoQL BL616 firmware for your board revision and the FPGA from v0.3.11 or later. Start in standalone mode (do not activate NanoQL Link). Plug player one's pad into the OTG hub first, then player two's; the keyboard can stay connected. On the Firestorm `044F:B311`, use the left stick or D-pad for directions.
 
 NanoQL does not distribute ROMs. Prepare:
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.11 - 2026-12-06
+
+- Up to two USB gamepads on the standalone OTG hub. The first detected pad drives QL CTL1, the second CTL2; no QDOS driver is required. Four directions and fire are readable through KEYROW.
+- Adds a signed-axis profile for the Thrustmaster Firestorm 044F:B311, including D-pad and fire. Fixes USB keyboard compatibility on hubs and device-slot reuse after a joystick is unplugged.
+- Update both the NanoQL BL616 firmware for your board revision and the FPGA bitstream. One Firestorm and a USB keyboard were tested together on revision 3923; simultaneous two-player contacts were verified in simulation.
+
 ## v0.3.10 - 2026-12-05
 
 - Upload a PC or Mac file to the root of the microSD or to a chosen folder from the Assistant or with `sd-put --card-folder`. The Assistant can share the connection with the remote keyboard during the transfer.

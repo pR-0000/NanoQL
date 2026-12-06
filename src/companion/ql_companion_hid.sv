@@ -1,4 +1,4 @@
-// USB keyboard events from FPGA Companion to the Sinclair QL matrix.
+// USB keyboard and joystick events from FPGA Companion to the Sinclair QL matrix.
 // Matrix layout and special-key behavior adapted from mist-devel/ql
 // keyboard.v, copyright (c) 2015 Till Harbaum, licensed under GPLv3+.
 module ql_companion_hid #(
@@ -23,6 +23,8 @@ module ql_companion_hid #(
     reg [7:0] command;
     reg [63:0] ql_matrix;
     reg [63:0] remote_matrix;
+    reg [7:0] joystick_id;
+    reg [4:0] ctl1, ctl2; // fire, up, down, left, right
     reg [5:0] modifiers;
     reg [11:1] special;
     reg [5:0] semantic_valid;
@@ -438,15 +440,15 @@ module ql_companion_hid #(
                   special[1] || special[2];
     wire x_alt = (semantic_active ? semantic_alt : alt_down) ||
                  special[5] || special[6];
-    wire x_left = special_d[1] || special_d[5];
-    wire x_right = special_d[2] || special_d[6];
-    wire x_up = special_d[3];
-    wire x_down = special_d[4];
-    wire x_f1 = special_d[7];
-    wire x_f2 = special_d[8];
-    wire x_f3 = special_d[9];
-    wire x_f4 = special_d[10];
-    wire x_f5 = special_d[11];
+    wire x_left = special_d[1] || special_d[5] || ctl1[1];
+    wire x_right = special_d[2] || special_d[6] || ctl1[0];
+    wire x_up = special_d[3] || ctl1[3];
+    wire x_down = special_d[4] || ctl1[2];
+    wire x_f1 = special_d[7] || ctl2[1];
+    wire x_f2 = special_d[8] || ctl2[2];
+    wire x_f3 = special_d[9] || ctl2[0];
+    wire x_f4 = special_d[10] || ctl2[3];
+    wire x_f5 = special_d[11] || ctl2[4];
 
     wire [63:0] generated_matrix = {
         5'b00000, x_alt, x_ctrl, x_shift,
@@ -455,7 +457,7 @@ module ql_companion_hid #(
         8'b00000000,
         8'b00000000,
         8'b00000000,
-        x_down, 1'b0, 1'b0, x_right, 1'b0, x_up, x_left, 1'b0,
+        x_down, ctl1[4], 1'b0, x_right, 1'b0, x_up, x_left, 1'b0,
         2'b00, x_f5, x_f3, x_f2, 1'b0, x_f1, x_f4
     };
 
@@ -483,6 +485,9 @@ module ql_companion_hid #(
             data_out <= 8'd0;
             ql_matrix <= 64'd0;
             remote_matrix <= 64'd0;
+            joystick_id <= 8'hff;
+            ctl1 <= 5'd0;
+            ctl2 <= 5'd0;
             modifiers <= 6'd0;
             special <= 11'd0;
             semantic_valid <= 6'd0;
@@ -542,6 +547,20 @@ module ql_companion_hid #(
                             data_out <= 8'h01;
                         if (state == 4'd1)
                             data_out <= 8'h00;
+                    end
+
+                    // Companion assigns the lowest free ID at enumeration.
+                    // Only the digital snapshot is needed by the two QL ports.
+                    if (command == 8'd3) begin
+                        if (state == 4'd0)
+                            joystick_id <= data_in;
+                        if (state == 4'd1) begin
+                            case (joystick_id)
+                                8'd0: ctl1 <= data_in[4:0];
+                                8'd1: ctl2 <= data_in[4:0];
+                                default: ;
+                            endcase
+                        end
                     end
 
                     // HID command 1 starts with a raw USB event. Bit 7 is
