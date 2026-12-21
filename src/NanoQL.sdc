@@ -1,5 +1,8 @@
 create_clock -name clk_27m -period 37.037 [get_ports {clk_27m}]
-create_clock -name clk_sdram -period 20.833 -waveform {0 10.417} [get_ports {O_sdram_clk}] -add
+# 27 MHz * 56 / 9 / 3.5 = 48 MHz. SDRAM shares the falling edge
+# of this bus clock with MC_STAT, not a second in-phase oscillator.
+create_generated_clock -name clk_bus -source [get_ports {clk_27m}] -master_clock clk_27m -multiply_by 16 -divide_by 9 [get_pins {clk_div_3p5/generate_div3p5.clkdiv_inst/CLKOUT}]
+create_generated_clock -name clk_sdram -source [get_pins {clk_div_3p5/generate_div3p5.clkdiv_inst/CLKOUT}] -master_clock clk_bus -divide_by 1 -invert [get_ports {O_sdram_clk}]
 # The HDMI pixel clock, named so that a report can select it: the clocks Gowin
 # derives from the PLLs cannot be named in this file, not even as a source.
 # 27 MHz x 55 / 4 (pll_720p) / 5 (clk_hdmi_div_5) = 27 MHz x 11 / 4 = 74.25 MHz.

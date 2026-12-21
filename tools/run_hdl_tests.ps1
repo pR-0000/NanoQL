@@ -27,6 +27,7 @@ $romLoaderOutput = Join-Path $env:TEMP "nanoql_sd_rom_loader.vvp"
 $cpuAddressOutput = Join-Path $env:TEMP "nanoql_cpu_address.vvp"
 $hostLinkOutput = Join-Path $env:TEMP "nanoql_host_link.vvp"
 $hdmiAudioOutput = Join-Path $env:TEMP "nanoql_hdmi_audio.vvp"
+$hdmiPauseOutput = Join-Path $env:TEMP "nanoql_hdmi_pause.vvp"
 $sdramRouterOutput = Join-Path $env:TEMP "nanoql_sdram_router.vvp"
 $memoryMapOutput = Join-Path $env:TEMP "nanoql_memory_map_ram.vvp"
 $cpuPhaseOutput = Join-Path $env:TEMP "nanoql_cpu_phase.vvp"
@@ -210,6 +211,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "HDMI scaler simulation with slow SDRAM failed."
 }
 
+& $vvp $hdmiScalerOutput "+mode=3" "+mode8=1" "+flash=1"
+if ($LASTEXITCODE -ne 0) {
+    throw "HDMI mode 8 flash simulation failed."
+}
+
 & $iverilog -g2012 -s tb_hdmi_video_modes -o $hdmiVideoModesOutput `
     (Join-Path $projectRoot "sim\tb_hdmi_video_modes.sv") `
     (Join-Path $projectRoot "src\hdmi\auxiliary_video_information_info_frame.sv")
@@ -360,6 +366,15 @@ if ($LASTEXITCODE -ne 0) {
 if ($LASTEXITCODE -ne 0) {
     throw "HDMI audio simulation failed."
 }
+
+# -i omits the downstream HDMI encoder and vendor differential buffers.
+& $iverilog -g2012 -i -s tb_hdmi_pause -o $hdmiPauseOutput `
+    (Join-Path $projectRoot "sim\tb_hdmi_pause.sv") `
+    (Join-Path $projectRoot "src\nanoql_hdmi.sv") `
+    (Join-Path $projectRoot "src\ql_hdmi_audio.sv")
+if ($LASTEXITCODE -ne 0) { throw "HDMI pause simulation compilation failed." }
+& $vvp $hdmiPauseOutput
+if ($LASTEXITCODE -ne 0) { throw "HDMI pause simulation failed." }
 
 & $iverilog -g2012 -s tb_ql_cpu_address -o $cpuAddressOutput `
     (Join-Path $projectRoot "sim\tb_ql_cpu_address.sv") `

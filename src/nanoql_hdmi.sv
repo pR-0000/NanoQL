@@ -5,6 +5,7 @@ module nanoql_hdmi #(
     input  wire       clk_pixel,
     input  wire       reset,
     input  wire       video_60hz,
+    input  wire       paused,
     input  wire [23:0] rgb,
     input  wire       ql_audio,
     input  wire [9:0] qsound_audio,
@@ -20,8 +21,12 @@ module nanoql_hdmi #(
     wire [15:0] audio_left;
     wire [15:0] audio_right;
     wire [15:0] audio_sample_word [1:0];
-    assign audio_sample_word[0] = audio_left;
-    assign audio_sample_word[1] = audio_right;
+    // Keep HDMI audio packets and sample clocks running through a QL pause.
+    reg [1:0] pause_sync = 2'b00;
+    always @(posedge clk_pixel)
+        pause_sync <= {pause_sync[0], paused};
+    assign audio_sample_word[0] = pause_sync[1] ? 16'd0 : audio_left;
+    assign audio_sample_word[1] = pause_sync[1] ? 16'd0 : audio_right;
 
     ql_hdmi_audio #(
         .PIXEL_CLOCK(PIXEL_CLOCK),

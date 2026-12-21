@@ -16,6 +16,7 @@ module tb_ql_hdmi_scaler;
     integer mode_arg, smooth_arg, scan_arg, mode8_arg, flash_arg, ready_pct;
     reg [1023:0] out_name;
     reg write_ppm;
+    reg args_ready = 1'b0;
     initial begin
         if (!$value$plusargs("mode=%d", mode_arg)) mode_arg = 0;
         if (!$value$plusargs("smooth=%d", smooth_arg)) smooth_arg = 0;
@@ -25,6 +26,7 @@ module tb_ql_hdmi_scaler;
         // +ready=N: the SDRAM accepts a video read on N % of the clocks
         if (!$value$plusargs("ready=%d", ready_pct)) ready_pct = 100;
         write_ppm = $value$plusargs("out=%s", out_name);
+        args_ready = 1'b1;
     end
 
     // QL screen, 64 words a line
@@ -33,6 +35,7 @@ module tb_ql_hdmi_scaler;
     reg [7:0] hi, lo;
     reg g, r;
     initial begin
+        wait (args_ready);
         for (sy = 0; sy < 256; sy = sy + 1)
             for (w = 0; w < 64; w = w + 1) begin
                 hi = 8'd0;
@@ -148,6 +151,14 @@ module tb_ql_hdmi_scaler;
         if (!reset && x == 0 && y == 720) begin
             frames = frames + 1;
             if (frames == 2) begin
+                // Sharp: 128 HDMI pixels per bar. Below line 128 the
+                // flash latch holds bar 2 (red) until bar 5 starts.
+                if (mode8_arg && (mode_arg == 0 || mode_arg == 3) && !scan_arg) begin
+                    if (frame[560][100] !== 24'hd030d0 ||
+                        frame[560][401] !== (flash_arg ? 24'hd02020 : 24'hd030d0) ||
+                        frame[945][401] !== 24'he0d040)
+                        $fatal(1, "Incorrect mode 8 palette or flash boundaries");
+                end
                 if (write_ppm) begin
                     fd = $fopen(out_name, "w");
                     $fwrite(fd, "P3\n1280 720\n255\n");

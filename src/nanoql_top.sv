@@ -978,7 +978,7 @@ module nanoql_top(
         .clk(clk_pixel),
         .reset(video_reset),
         .core_reset(ql_system_reset),
-        .ql_ce_10m5(ql_native_ce),
+        .ql_ce_10m5(ql_native_ce && !companion_execution_paused),
         .image_mounted(companion_image_mounted_stable[3]),
         .image_size(qsound_image_size),
         .sd_read_start(qsound_sd_read_start),
@@ -1281,7 +1281,7 @@ module nanoql_top(
     ql_zx8302 zx8302 (
         .clk(clk_pixel),
         .reset(ql_system_reset),
-        .ce_11m(ipc_ce_11m),
+        .ce_11m(ipc_ce_11m && !companion_execution_paused),
         .ce_bus_n(cpu_ce_bus_n),
         .vs(ql_native_vs),
         .keyboard_matrix(companion_keyboard_matrix),
@@ -1768,6 +1768,7 @@ module nanoql_top(
         .reset(video_reset),
         .video_60hz(companion_video_mode >= 3'd3),
         .rgb(osd_rgb),
+        .paused(companion_execution_paused),
         // HDMI is the board's common audio output. The original QL speaker
         // and QSound jack remain logically independent before this mix.
         .ql_audio(ql_audio),

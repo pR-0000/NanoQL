@@ -55,13 +55,15 @@ module ql_video_test(
     // Smoothing and scanlines come from the companion's bus clock. A 2-bit
     // choice is taken once two samples agree.
     reg [2:0] smooth_sync = 3'd0;
-    reg [1:0] scan_s1 = 2'd0, scan_s2 = 2'd0, scan_hdmi = 2'd0;
+    reg [1:0] scan_s1 = 2'd0, scan_s2 = 2'd0, scan_s3 = 2'd0, scan_hdmi = 2'd0;
     always @(posedge clk_pixel) begin
         smooth_sync <= {smooth_sync[1:0], video_smooth};
         scan_s1 <= video_scan;
         scan_s2 <= scan_s1;
-        if (scan_s1 == scan_s2)
-            scan_hdmi <= scan_s2;
+        scan_s3 <= scan_s2;
+        // Never feed the first synchronizer stage into a comparator.
+        if (scan_s2 == scan_s3)
+            scan_hdmi <= scan_s3;
     end
 
     // The scaler turns window coordinates into a pixel seven clocks later,

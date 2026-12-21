@@ -31,10 +31,13 @@ module tb_ql_qsound_card;
     wire loaded;
     wire failed;
     reg audio_seen = 1'b0;
+    reg paused = 1'b0;
+    reg [10:0] held;
+    reg changed;
 
     ql_qsound_card dut (
         .clk(clk), .reset(reset), .core_reset(core_reset),
-        .ql_ce_10m5(1'b1),
+        .ql_ce_10m5(!paused),
         .image_mounted(image_mounted), .image_size(image_size),
         .sd_read_start(sd_read_start), .sd_sector(sd_sector),
         .sd_busy(sd_busy), .sd_done(sd_done),
@@ -169,7 +172,27 @@ module tb_ql_qsound_card;
         if (!audio_seen)
             $fatal(1, "AY-3-8910 tone did not reach the audio output");
 
-        $display("PASS: QSound ROM, MC6821 interface, 0.75 MHz AY, and audio");
+        repeat (4) begin
+            @(negedge clk);
+            paused = 1'b1;
+            repeat (8) @(negedge clk);
+            held = {audio_toggle, audio};
+            repeat (600) begin
+                @(negedge clk);
+                if ({audio_toggle, audio} !== held)
+                    $fatal(1, "QSound advanced while paused");
+            end
+            paused = 1'b0;
+            changed = 1'b0;
+            repeat (1027) begin
+                @(negedge clk);
+                if (audio != held[9:0])
+                    changed = 1'b1;
+            end
+            if (!changed)
+                $fatal(1, "QSound tone did not resume");
+        end
+        $display("PASS: QSound ROM, MC6821 interface, 0.75 MHz AY, audio and pause/resume");
         $finish;
     end
 
