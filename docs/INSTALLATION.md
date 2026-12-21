@@ -2,6 +2,8 @@
 
 ## Français
 
+**De la v0.3.11 à la v0.3.12 :** téléchargez la nouvelle version, activez NanoQL Link avec **S1** et programmez uniquement la **Flash FPGA**. Le firmware BL616 est inchangé. Les filtres sont désactivés par défaut dans `F12 > Display`.
+
 ### Matériel et fichiers
 
 Matériel minimal :
@@ -186,6 +188,8 @@ Les deux cadences émettent un véritable flux HDMI à 74,25 MHz avec AVI InfoFr
 Dans l'overlay, `USB layout` concerne exclusivement le clavier USB local connecté au BL616 ; `QL ROM layout` sélectionne la table attendue par la ROM. NanoQL traduit les symboles et les caractères accentués disponibles dans le jeu QL. Caps Lock verrouille la couche Shift complète du QL pour les lettres, les chiffres et la ponctuation ; maintenir Shift sélectionne temporairement la couche opposée. Le pavé numérique reste indépendant de Num Lock. Le clavier distant de l'onglet **4. Remote keyboard** est traduit en caractères par Windows, macOS ou Linux, ignore `USB layout` et utilise un état de matrice indépendant du clavier USB.
 
 ## English
+
+**From v0.3.11 to v0.3.12:** download the new release, press **S1** to activate NanoQL Link and program **FPGA Flash** only. The BL616 firmware is unchanged. Both filters default to Off under `F12 > Display`.
 
 ### Hardware and files
 

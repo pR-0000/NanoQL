@@ -96,7 +96,7 @@ Pour conserver les pixels bruts de 512 × 256, destinés au débogage plutôt qu
 
 Sans ordinateur ni NanoQL Link, ouvrez l'overlay avec **F12** puis choisissez **Screenshot to microSD**. Le BL616 enregistre `NanoQL/Screenshots/NanoQL0001.png`, puis incrémente le numéro sans écraser les captures existantes. Le PNG utilise la même géométrie corrigée 1024 × 698 que la capture PC, sans lissage ni overlay. Laissez la carte alimentée jusqu'au message `[OK] Saved ...`, qui confirme la fermeture correcte du fichier.
 
-La première option de l'overlay affiche explicitement **Execution: Running** ou **Paused**. **F9** change ce même état depuis un clavier USB physique comme depuis le clavier distant. L'image, l'audio, l'overlay et les services microSD continuent de fonctionner. **F6** reste réservé à la sortie du clavier distant, **F11** à sa capture PNG sur le PC et **F12** à l'overlay.
+La première option de l'overlay affiche explicitement **Execution: Running** ou **Paused**. **F9** change ce même état depuis un clavier USB physique comme depuis le clavier distant. La pause suspend le 68000, l’IPC et QSound. La sortie HDMI reste active mais silencieuse. Appuyez à nouveau sur **F9** pour reprendre le jeu et le son. L’overlay et la microSD restent disponibles. **F6** reste réservé à la sortie du clavier distant, **F11** à sa capture PNG sur le PC et **F12** à l'overlay.
 
 ### Utiliser un dossier comme Microdrive
 
@@ -264,7 +264,7 @@ For raw 512 x 256 pixels intended for debugging rather than proportioned display
 
 Without a computer or NanoQL Link, open the overlay with **F12** and select **Screenshot to microSD**. The BL616 writes `NanoQL/Screenshots/NanoQL0001.png`, then increments the number without overwriting earlier captures. It uses the same corrected 1024 x 698 nearest-neighbour geometry as PC capture and excludes the overlay. Keep the board powered until `[OK] Saved ...` confirms that the file was closed correctly.
 
-The overlay's first entry explicitly displays **Execution: Running** or **Paused**. **F9** changes that same state from either a physical USB keyboard or the remote keyboard. Video, audio, overlay, and microSD services keep running. **F6** remains the remote-keyboard exit key, **F11** its PC screenshot shortcut, and **F12** opens the overlay.
+The overlay's first entry explicitly displays **Execution: Running** or **Paused**. **F9** changes that same state from either a physical USB keyboard or the remote keyboard. Pause suspends the 68000, IPC and QSound. HDMI stays active but silent. Press **F9** again to resume gameplay and sound. The overlay and microSD remain available. **F6** remains the remote-keyboard exit key, **F11** its PC screenshot shortcut, and **F12** opens the overlay.
 
 ### Using a folder as a Microdrive
 
