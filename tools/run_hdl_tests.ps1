@@ -44,6 +44,7 @@ $joystickOutput = Join-Path $env:TEMP "nanoql_usb_joysticks.vvp"
 $companionHidDelayOutput = Join-Path $env:TEMP "nanoql_companion_hid_delay.vvp"
 $ws2812Output = Join-Path $env:TEMP "nanoql_ws2812_status.vvp"
 $hdmiWindowOutput = Join-Path $env:TEMP "nanoql_hdmi_window.vvp"
+$hdmiScalerOutput = Join-Path $env:TEMP "nanoql_hdmi_scaler.vvp"
 $hdmiVideoModesOutput = Join-Path $env:TEMP "nanoql_hdmi_video_modes.vvp"
 $ipcRomLoaderOutput = Join-Path $env:TEMP "nanoql_ipc_rom_loader.vvp"
 $ipcHexLoaderOutput = Join-Path $env:TEMP "nanoql_ipc_hex_loader.vvp"
@@ -182,6 +183,31 @@ if ($LASTEXITCODE -ne 0) {
 & $vvp $hdmiWindowOutput
 if ($LASTEXITCODE -ne 0) {
     throw "HDMI window simulation failed."
+}
+
+& $iverilog -g2012 -s tb_ql_hdmi_scaler -o $hdmiScalerOutput `
+    (Join-Path $projectRoot "sim\tb_ql_hdmi_scaler.sv") `
+    (Join-Path $projectRoot "src\ql_video_test.sv") `
+    (Join-Path $projectRoot "src\ql_hdmi_window.sv") `
+    (Join-Path $projectRoot "src\ql_zx8301.sv") `
+    (Join-Path $projectRoot "src\ql_video_scanout.sv")
+
+if ($LASTEXITCODE -ne 0) {
+    throw "HDMI scaler simulation compilation failed."
+}
+
+# Large with smoothing and Medium scanlines mixes two QL lines on most HDMI
+# lines: every line must still be fetched in time.
+& $vvp $hdmiScalerOutput "+mode=1" "+smooth=1" "+scan=2"
+if ($LASTEXITCODE -ne 0) {
+    throw "HDMI scaler simulation failed."
+}
+
+# 60 Hz with an SDRAM that accepts a video read on 5 % of the clocks: a line
+# takes longer than an HDMI line to arrive, and must still not be lost.
+& $vvp $hdmiScalerOutput "+mode=3" "+ready=5"
+if ($LASTEXITCODE -ne 0) {
+    throw "HDMI scaler simulation with slow SDRAM failed."
 }
 
 & $iverilog -g2012 -s tb_hdmi_video_modes -o $hdmiVideoModesOutput `

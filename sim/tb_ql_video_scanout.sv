@@ -26,6 +26,10 @@ module tb_ql_video_scanout;
     wire [23:0] rgb;
 
     always #5 clk_bus = ~clk_bus;
+
+    // Every accepted read returns its word one clock later.
+    always @(posedge clk_bus)
+        din_valid <= rd && rd_ready;
     always #7 clk_pixel = ~clk_pixel;
 
     ql_video_scanout dut (
@@ -37,7 +41,10 @@ module tb_ql_video_scanout;
         .ql_fetch_start(ql_fetch_start),
         .ql_fetch_y(ql_fetch_y),
         .ql_x(ql_x),
+        .ql_wx(8'd0),
         .ql_y(ql_y),
+        .ql_ga(9'd256),
+        .ql_gb(9'd0),
         .mode8(mode8),
         .blank(blank),
         .frame_base(frame_base),

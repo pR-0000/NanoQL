@@ -123,13 +123,13 @@ Sur le QL original de 128 Kio, `RESPR(65536)` peut normalement produire `Out of 
 
 | Ressource |            Utilisation |
 | --------- | ---------------------: |
-| Logique   | 16 881 / 20 736 (82 %) |
-| LUT       |                 15 804 |
-| Registres |                  7 566 |
-| BSRAM     |         21 / 46 (46 %) |
-| DSP       |               0,5 / 24 |
+| Logique   | 17 525 / 20 736 (85 %) |
+| LUT       |                 16 113 |
+| Registres |                  8 290 |
+| BSRAM     |         22 / 46 (48 %) |
+| DSP       |                 7 / 24 |
 
-Le domaine système fonctionne à 48 MHz avec un Fmax estimé de 52,134 MHz. Le domaine HDMI fonctionne à 74,25 MHz avec un Fmax estimé de 74,513 MHz. L'analyse de puissance Gowin estime 328,053 mW et une température de jonction de 34,789 °C à 25 °C ambiants ; ces valeurs dépendent des hypothèses d'activité de l'outil et ne remplacent pas une mesure physique.
+Le domaine système fonctionne à 48 MHz avec un Fmax estimé de 48,727 MHz. Le domaine HDMI fonctionne à 74,25 MHz avec un Fmax estimé de 83,879 MHz. L'analyse de puissance Gowin estime 349,954 mW et une température de jonction de 35,443 °C à 25 °C ambiants ; ces valeurs dépendent des hypothèses d'activité de l'outil et ne remplacent pas une mesure physique.
 
 ## English
 
@@ -250,13 +250,13 @@ On an original 128 KiB QL, `RESPR(65536)` can normally report `Out of Memory`: Q
 
 | Resource  |                 Usage |
 | --------- | --------------------: |
-| Logic     | 16,881 / 20,736 (82%) |
-| LUT       |                15,804 |
-| Registers |                 7,566 |
-| BSRAM     |         21 / 46 (46%) |
-| DSP       |              0.5 / 24 |
+| Logic     | 17,525 / 20,736 (85%) |
+| LUT       |                16,113 |
+| Registers |                 8,290 |
+| BSRAM     |         22 / 46 (48%) |
+| DSP       |                7 / 24 |
 
-The system domain runs at 48 MHz with an estimated Fmax of 52.134 MHz. The HDMI domain runs at 74.25 MHz with an estimated Fmax of 74.513 MHz. Gowin power analysis estimates 328.053 mW and a 34.789 °C junction temperature at 25 °C ambient; these values depend on the tool's activity assumptions and do not replace physical measurement.
+The system domain runs at 48 MHz with an estimated Fmax of 48.727 MHz. The HDMI domain runs at 74.25 MHz with an estimated Fmax of 83.879 MHz. Gowin power analysis estimates 349.954 mW and a 35.443 °C junction temperature at 25 °C ambient; these values depend on the tool's activity assumptions and do not replace physical measurement.
 
 ## Credits and licenses
 
