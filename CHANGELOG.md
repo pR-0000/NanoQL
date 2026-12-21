@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.12 - 2026-12-21
+
+- Thanks to [Vladimir Vyskocil (@vyskocil)](https://github.com/vyskocil) for [PR #1](https://github.com/pR-0000/NanoQL/pull/1), extensive testing and many suggestions.
+- Pausing via F9 or Execution now suspends the IPC and QSound with the CPU. HDMI keeps sending silent samples until resume.
+- Synchronizes scanline settings before comparing them and models the inverted SDRAM clock. Adds regression tests for pause/resume and mode 8 flashing.
+
+- Adds `Display > Smoothing`: an HDMI pixel or line that straddles two QL pixels or lines takes both colours by area, so rows and columns no longer alternate between two thicknesses in `Large` and `Fit` (and rows in `Sharp`). Both filters default to Off and leave PNG screenshots unchanged.
+- Adds `Display > Scanlines` (Light/Medium/Strong): CRT-style dark lines that follow the QL lines at every video profile, with each HDMI line taking the exact light of the QL line parts it covers.
+- Fixes mode 8 flashing on HDMI when a QL pixel spans an even number of HDMI pixels: the flash latch toggled once per HDMI pixel instead of once per QL pixel. QL lines are now decoded, flash included, as they are fetched, the way PC screenshots decode them.
+- Splits the HDMI TMDS encoder into two pipeline stages (the stream is one pixel clock later) so the fuller design still meets 74.25 MHz.
+- A QL line fetch now waits until every word of the previous line has arrived, not only until its last read was issued; a slow fetch could otherwise lose a line (seen as a flickering line at the top of the picture at 60 Hz).
+- HDMI audio no longer uses its 48 kHz audio clock, a register output, as a fabric-routed clock: the sample transfer and the clock-regeneration counter run on the pixel clock with an enable, so their timing is checked and does not depend on placement. The packets sent are unchanged.
+- Upgrading from v0.3.11 requires only the FPGA bitstream. Both Complete packages include the unchanged v0.3.11 BL616 firmware.
+
 ## v0.3.11 - 2026-12-06
 
 - Up to two USB gamepads on the standalone OTG hub. The first detected pad drives QL CTL1, the second CTL2; no QDOS driver is required. Four directions and fire are readable through KEYROW.

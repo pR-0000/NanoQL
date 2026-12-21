@@ -18,10 +18,19 @@ module tmds_channel
 
 // See Section 5.4.4.1
 // Below is a direct implementation of Figure 5-7, using the same variable names.
+//
+// NanoQL: the encoder is split in two pipeline stages to meet 74.25 MHz:
+// q_m and its number of ones are registered, then the DC balancing and the
+// mode selection use them one clock later. Every mode goes through the same
+// extra register, on all three channels, so the TMDS stream is only delayed
+// by one pixel clock as a whole.
 
 logic signed [4:0] acc = 5'sd0;
 
 logic [8:0] q_m;
+logic [8:0] q_m_r = 9'd0;
+logic [3:0] n1_q_m_r = 4'd0;
+logic [2:0] mode_r = 3'd0;
 logic [9:0] q_out;
 logic [9:0] video_coding;
 assign video_coding = q_out;
@@ -32,7 +41,7 @@ logic signed [4:0] N0q_m07;
 always_comb
 begin
     N1D = video_data[0] + video_data[1] + video_data[2] + video_data[3] + video_data[4] + video_data[5] + video_data[6] + video_data[7];
-    case(q_m[0] + q_m[1] + q_m[2] + q_m[3] + q_m[4] + q_m[5] + q_m[6] + q_m[7])
+    case(n1_q_m_r)
         4'b0000: N1q_m07 = 5'sd0;
         4'b0001: N1q_m07 = 5'sd1;
         4'b0010: N1q_m07 = 5'sd2;
@@ -67,35 +76,46 @@ begin
             q_m[i + 1] = q_m[i] ^ video_data[i + 1];
         q_m[8] = 1'b1;
     end
+end
+
+always_ff @(posedge clk_pixel)
+begin
+    q_m_r <= q_m;
+    n1_q_m_r <= q_m[0] + q_m[1] + q_m[2] + q_m[3] + q_m[4] + q_m[5] + q_m[6] + q_m[7];
+    mode_r <= mode;
+end
+
+always_comb
+begin
     if (acc == 5'sd0 || (N1q_m07 == N0q_m07))
     begin
-        if (q_m[8])
+        if (q_m_r[8])
         begin
             acc_add = N1q_m07 - N0q_m07;
-            q_out = {~q_m[8], q_m[8], q_m[7:0]};
+            q_out = {~q_m_r[8], q_m_r[8], q_m_r[7:0]};
         end
         else
         begin
             acc_add = N0q_m07 - N1q_m07;
-            q_out = {~q_m[8], q_m[8], ~q_m[7:0]};
+            q_out = {~q_m_r[8], q_m_r[8], ~q_m_r[7:0]};
         end
     end
     else
     begin
         if ((acc > 5'sd0 && N1q_m07 > N0q_m07) || (acc < 5'sd0 && N1q_m07 < N0q_m07))
         begin
-            q_out = {1'b1, q_m[8], ~q_m[7:0]};
-            acc_add = (N0q_m07 - N1q_m07) + (q_m[8] ? 5'sd2 : 5'sd0);
+            q_out = {1'b1, q_m_r[8], ~q_m_r[7:0]};
+            acc_add = (N0q_m07 - N1q_m07) + (q_m_r[8] ? 5'sd2 : 5'sd0);
         end
         else
         begin
-            q_out = {1'b0, q_m[8], q_m[7:0]};
-            acc_add = (N1q_m07 - N0q_m07) - (~q_m[8] ? 5'sd2 : 5'sd0);
+            q_out = {1'b0, q_m_r[8], q_m_r[7:0]};
+            acc_add = (N1q_m07 - N0q_m07) - (~q_m_r[8] ? 5'sd2 : 5'sd0);
         end
     end
 end
 
-always_ff @(posedge clk_pixel) acc <= mode != 3'd1 ? 5'sd0 : acc + acc_add;
+always_ff @(posedge clk_pixel) acc <= mode_r != 3'd1 ? 5'sd0 : acc + acc_add;
 
 // See Section 5.4.2
 logic [9:0] control_coding;
@@ -154,15 +174,26 @@ generate
             : 10'b1011000011;
 endgenerate
 
+// The other codings take the same extra register as q_m.
+logic [9:0] control_coding_r = 10'd0;
+logic [9:0] terc4_coding_r = 10'd0;
+logic [9:0] data_guard_band_r = 10'd0;
+always_ff @(posedge clk_pixel)
+begin
+    control_coding_r <= control_coding;
+    terc4_coding_r <= terc4_coding;
+    data_guard_band_r <= data_guard_band;
+end
+
 // Apply selected mode.
 always @(posedge clk_pixel)
 begin
-    case (mode)
-        3'd0: tmds <= control_coding;
+    case (mode_r)
+        3'd0: tmds <= control_coding_r;
         3'd1: tmds <= video_coding;
         3'd2: tmds <= video_guard_band;
-        3'd3: tmds <= terc4_coding;
-        3'd4: tmds <= data_guard_band;
+        3'd3: tmds <= terc4_coding_r;
+        3'd4: tmds <= data_guard_band_r;
     endcase
 end
 

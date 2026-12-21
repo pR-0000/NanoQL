@@ -11,6 +11,8 @@ module ql_companion_sysctrl(
     input  wire [1:0] buttons,
     output reg  [1:0] system_reset,
     output reg  [2:0] video_mode,
+    output reg        video_smooth,     // O  Smoothing Off / On
+    output reg  [1:0] video_scan,       // L  Scanlines Off / Light / Medium / Strong
     output reg  [1:0] ram_config,
     output reg  [1:0] cpu_speed,
     output reg        microdrive_turbo,
@@ -46,6 +48,8 @@ module ql_companion_sysctrl(
             sd_iack <= 1'b0;
             system_reset <= 2'd1;
             video_mode <= 3'd0;
+            video_smooth <= 1'b0;
+            video_scan <= 2'd0;
             ram_config <= 2'd0;
             cpu_speed <= 2'd0;
             microdrive_turbo <= 1'b0;
@@ -91,6 +95,10 @@ module ql_companion_sysctrl(
                                     system_reset <= data_in[1:0];
                                 else if (config_id == "A")
                                     video_mode <= data_in[2:0];
+                                else if (config_id == "O")
+                                    video_smooth <= data_in[0];
+                                else if (config_id == "L")
+                                    video_scan <= data_in[1:0];
                                 else if (config_id == "M")
                                     ram_config <= data_in[1:0];
                                 else if (config_id == "C")

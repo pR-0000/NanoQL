@@ -104,6 +104,7 @@ La capture d'écran est réaliste. La vidéo est un objectif expérimental : ell
 ### Autres fonctions souhaitables
 
 - Le ZX8301 unifié est validé sur Tang Nano 20K : MC_STAT, PAL/NTSC, HBL/VBL, HSYNC/VSYNC, interruption de trame et clignotement suivent la trame QL native indépendamment du HDMI.
+- Depuis la v0.3.12 : lissage et scanlines HDMI, correction du clignotement en mode 8 et pause sonore avec reprise sans réinitialisation.
 - Le ZX8302 mémorise le front VSYNC jusqu'à l'acquittement du 68000 et la contention vidéo reste active avec un Microdrive monté en mode `QL`, conformément à QL_MiSTer et au budget CPU du matériel original.
 - La contention effective du pont fx68k/SDRAM et la priorité CPU face au préchargement HDMI sont validées physiquement avec Kizuna en profil QL 128 Kio : plus de carrés transitoires ni de sous-alimentation magenta, et transition fractales/textes proche de l'enregistrement sur QL réel.
 - Deux instantanés complets de 32 Kio en haut de la SDRAM découplent maintenant le raster QL du HDMI. Une page n'est publiée qu'après sa copie intégrale, l'ancien tampon reste protégé jusqu'à l'acquittement du début de trame HDMI, et la copie de fond cède toujours la SDRAM au CPU afin de préserver le Microdrive Turbo.
@@ -235,6 +236,7 @@ Screenshots are realistic. Video recording is experimental because it depends on
 ### Other useful features
 
 - The unified ZX8301 is validated on Tang Nano 20K: MC_STAT, PAL/NTSC, HBL/VBL, HSYNC/VSYNC, frame interrupt, and flashing follow the native QL raster independently of HDMI.
+- Since v0.3.12: HDMI smoothing and scanlines, corrected mode 8 flashing, and audio pause/resume without a reset.
 - ZX8302 latches the VSYNC edge until the 68000 acknowledges it, and video contention remains active with a mounted Microdrive in `QL` mode, matching QL_MiSTer and the original hardware CPU budget.
 - Effective fx68k/SDRAM bridge contention and CPU priority over HDMI prefetch are physically validated with Kizuna in the QL 128 KiB profile: no transient squares or magenta underflow, and a fractal-to-text transition close to the real-QL recording.
 - Two complete 32 KiB snapshots in high SDRAM now decouple the QL raster from HDMI. A page is published only after a complete copy, the old buffer remains protected until HDMI acknowledges its frame start, and background copying always yields SDRAM to the CPU so Microdrive Turbo timing is preserved.

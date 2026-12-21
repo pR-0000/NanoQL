@@ -4,6 +4,8 @@ module ql_video_test(
     input  wire        reset,
     input  wire        core_reset,
     input  wire [2:0]  video_mode,
+    input  wire        video_smooth,    // bus domain: synchronized here
+    input  wire [1:0]  video_scan,      // bus domain: synchronized here
     input  wire        snapshot_valid,
     input  wire [21:0] snapshot_base,
     input  wire        snapshot_buffer_select,
@@ -45,37 +47,85 @@ module ql_video_test(
     wire ql_fetch_start_now;
     wire [7:0] ql_fetch_y_now;
     wire [8:0] ql_x_now;
+    wire [7:0] ql_wx_now;
     wire [7:0] ql_y_now;
+    wire [8:0] ql_ga_now;
+    wire [8:0] ql_gb_now;
+
+    // Smoothing and scanlines come from the companion's bus clock. A 2-bit
+    // choice is taken once two samples agree.
+    reg [2:0] smooth_sync = 3'd0;
+    reg [1:0] scan_s1 = 2'd0, scan_s2 = 2'd0, scan_s3 = 2'd0, scan_hdmi = 2'd0;
+    always @(posedge clk_pixel) begin
+        smooth_sync <= {smooth_sync[1:0], video_smooth};
+        scan_s1 <= video_scan;
+        scan_s2 <= scan_s1;
+        scan_s3 <= scan_s2;
+        // Never feed the first synchronizer stage into a comparator.
+        if (scan_s2 == scan_s3)
+            scan_hdmi <= scan_s3;
+    end
+
+    // The scaler turns window coordinates into a pixel seven clocks later,
+    // where the former nearest-neighbour path took two. The window therefore
+    // runs on coordinates SCALER_LEAD pixels ahead of x / y, which keep their
+    // former timing for the HDMI encoder and the overlay.
+    localparam integer SCALER_LEAD = 5;
+    reg [10:0] lead_x;
+    reg [9:0]  lead_y;
+    // lead_x / lead_y -> SCALER_LEAD - 1 delay stages -> x / y
+    reg [10:0] delay_x [0:SCALER_LEAD - 2];
+    reg [9:0]  delay_y [0:SCALER_LEAD - 2];
 
     ql_hdmi_window hdmi_window (
         .clk(clk_pixel),
         .reset(reset),
-        .x(x),
-        .y(y),
+        .x(lead_x),
+        .y(lead_y),
         .video_mode(video_mode),
+        .video_smooth(smooth_sync[2]),
+        .video_scan(scan_hdmi),
         .visible(visible_now),
         .ql_area(ql_area_now),
         .ql_fetch_start(ql_fetch_start_now),
         .ql_fetch_y(ql_fetch_y_now),
         .ql_x(ql_x_now),
-        .ql_y(ql_y_now)
+        .ql_wx(ql_wx_now),
+        .ql_y(ql_y_now),
+        .ql_ga(ql_ga_now),
+        .ql_gb(ql_gb_now)
     );
 
+    integer stage;
     always @(posedge clk_pixel) begin
         if (reset) begin
+            lead_x <= SCALER_LEAD;
+            lead_y <= 10'd0;
+            for (stage = 0; stage < SCALER_LEAD - 1; stage = stage + 1) begin
+                delay_x[stage] <= SCALER_LEAD - 1 - stage;
+                delay_y[stage] <= 10'd0;
+            end
             x <= 11'd0;
             y <= 10'd0;
         end else begin
-            if (x >= frame_w - 1'b1) begin
-                x <= 11'd0;
-                if (y == FRAME_H - 1'b1) begin
-                    y <= 10'd0;
+            if (lead_x >= frame_w - 1'b1) begin
+                lead_x <= 11'd0;
+                if (lead_y == FRAME_H - 1'b1) begin
+                    lead_y <= 10'd0;
                 end else begin
-                    y <= y + 10'd1;
+                    lead_y <= lead_y + 10'd1;
                 end
             end else begin
-                x <= x + 11'd1;
+                lead_x <= lead_x + 11'd1;
             end
+            delay_x[0] <= lead_x;
+            delay_y[0] <= lead_y;
+            for (stage = 1; stage < SCALER_LEAD - 1; stage = stage + 1) begin
+                delay_x[stage] <= delay_x[stage - 1];
+                delay_y[stage] <= delay_y[stage - 1];
+            end
+            x <= delay_x[SCALER_LEAD - 2];
+            y <= delay_y[SCALER_LEAD - 2];
         end
     end
 
@@ -99,7 +149,10 @@ module ql_video_test(
         .ql_fetch_start(ql_fetch_start_now),
         .ql_fetch_y(ql_fetch_y_now),
         .ql_x(ql_x_now),
+        .ql_wx(ql_wx_now),
         .ql_y(ql_y_now),
+        .ql_ga(ql_ga_now),
+        .ql_gb(ql_gb_now),
         .frame_base(selected_frame_base),
         .frame_buffer_select(snapshot_valid ? snapshot_buffer_select : 1'b0),
         .addr(mem_addr),

@@ -55,12 +55,25 @@ localparam int AUDIO_BIT_WIDTH_COMPARATOR = AUDIO_BIT_WIDTH < 20 ? 20 : AUDIO_BI
 localparam bit [2:0] WORD_LENGTH = 3'(AUDIO_BIT_WIDTH_COMPARATOR - AUDIO_BIT_WIDTH);
 localparam bit WORD_LENGTH_LIMIT = AUDIO_BIT_WIDTH <= 20 ? 1'b0 : 1'b1;
 
+// NanoQL: clk_audio is a register of the pixel clock domain. Sampling on its
+// rising edge as a clock routed it through general fabric, which the timing
+// analysis cannot check and whose skew changes with every placement; the
+// transfer now runs on clk_pixel with an enable at that edge.
+logic clk_audio_q = 1'b0;
+always_ff @(posedge clk_pixel)
+    clk_audio_q <= clk_audio;
+logic clk_audio_rise;
+assign clk_audio_rise = clk_audio && !clk_audio_q;
+
 logic [AUDIO_BIT_WIDTH-1:0] audio_sample_word_transfer [1:0];
 logic audio_sample_word_transfer_control = 1'd0;
-always_ff @(posedge clk_audio)
+always_ff @(posedge clk_pixel)
 begin
-    audio_sample_word_transfer <= audio_sample_word;
-    audio_sample_word_transfer_control <= !audio_sample_word_transfer_control;
+    if (clk_audio_rise)
+    begin
+        audio_sample_word_transfer <= audio_sample_word;
+        audio_sample_word_transfer_control <= !audio_sample_word_transfer_control;
+    end
 end
 
 logic [1:0] audio_sample_word_transfer_control_synchronizer_chain = 2'd0;

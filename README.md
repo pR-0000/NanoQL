@@ -16,6 +16,7 @@ Le projet privilégie la fidélité matérielle : CPU 68000, timings vidéo nati
 - CPU en modes QL fidèle, 16 MHz ou 24 MHz, commutable à chaud ;
 - 128, 640 ou 896 Kio de RAM ;
 - vidéo QL 4/8 couleurs sur HDMI, pixels non carrés corrigés à environ 4,4:3 et profils 50/60 Hz ;
+- lissage et effet écran cathodique réglables dans `F12 > Display`, sans modifier les captures PNG ;
 - son QL et carte QSound optionnelle mixés sur HDMI ;
 - clavier USB QWERTY/AZERTY et clavier distant par NanoQL Link ;
 - depuis la v0.3.11, installez le BL616 NanoQL de votre révision **et** le bitstream FPGA pour jouer sur le hub USB. La Thrustmaster Firestorm `044F:B311` dispose d'un profil dédié ;
@@ -123,13 +124,17 @@ Sur le QL original de 128 Kio, `RESPR(65536)` peut normalement produire `Out of 
 
 | Ressource |            Utilisation |
 | --------- | ---------------------: |
-| Logique   | 16 881 / 20 736 (82 %) |
-| LUT       |                 15 804 |
-| Registres |                  7 566 |
-| BSRAM     |         21 / 46 (46 %) |
-| DSP       |               0,5 / 24 |
+| Logique   | 17 697 / 20 736 (86 %) |
+| LUT       |                 16 223 |
+| Registres |                  8 170 |
+| BSRAM     |         22 / 46 (48 %) |
+| DSP       |                 7 / 24 |
 
-Le domaine système fonctionne à 48 MHz avec un Fmax estimé de 52,134 MHz. Le domaine HDMI fonctionne à 74,25 MHz avec un Fmax estimé de 74,513 MHz. L'analyse de puissance Gowin estime 328,053 mW et une température de jonction de 34,789 °C à 25 °C ambiants ; ces valeurs dépendent des hypothèses d'activité de l'outil et ne remplacent pas une mesure physique.
+Le domaine système fonctionne à 48 MHz avec un Fmax estimé de 48,058 MHz. Le domaine HDMI fonctionne à 74,25 MHz avec un Fmax estimé de 75,300 MHz. L'analyse de puissance Gowin estime 350,008 mW et une température de jonction de 35,444 °C à 25 °C ambiants ; ces valeurs dépendent des hypothèses d'activité de l'outil et ne remplacent pas une mesure physique.
+
+## Remerciements
+
+Merci à [Vladimir Vyskocil (@vyskocil)](https://github.com/vyskocil) pour le lissage, les scanlines et les améliorations HDMI de la [première pull request de NanoQL](https://github.com/pR-0000/NanoQL/pull/1). Je le remercie également pour ses nombreux tests, notamment sur macOS, et ses suggestions qui ont contribué à améliorer NanoQL.
 
 ## English
 
@@ -143,6 +148,7 @@ The project emphasizes hardware fidelity: the 68000 CPU, native video timing, RA
 - faithful QL, 16 MHz, and 24 MHz CPU modes, live-switchable;
 - 128, 640, or 896 KiB RAM;
 - QL 4/8-colour HDMI video with corrected non-square pixels at approximately 4.4:3 and 50/60 Hz profiles;
+- optional smoothing and CRT scanlines in `F12 > Display`, without changing PNG screenshots;
 - QL sound and optional QSound card mixed into HDMI;
 - QWERTY/AZERTY USB keyboard and NanoQL Link remote keyboard;
 - starting with v0.3.11, install both your revision's NanoQL BL616 firmware **and** the FPGA bitstream to play through the USB hub. The Thrustmaster Firestorm `044F:B311` has a dedicated profile;
@@ -250,15 +256,17 @@ On an original 128 KiB QL, `RESPR(65536)` can normally report `Out of Memory`: Q
 
 | Resource  |                 Usage |
 | --------- | --------------------: |
-| Logic     | 16,881 / 20,736 (82%) |
-| LUT       |                15,804 |
-| Registers |                 7,566 |
-| BSRAM     |         21 / 46 (46%) |
-| DSP       |              0.5 / 24 |
+| Logic     | 17,697 / 20,736 (86%) |
+| LUT       |                16,223 |
+| Registers |                 8,170 |
+| BSRAM     |         22 / 46 (48%) |
+| DSP       |                7 / 24 |
 
-The system domain runs at 48 MHz with an estimated Fmax of 52.134 MHz. The HDMI domain runs at 74.25 MHz with an estimated Fmax of 74.513 MHz. Gowin power analysis estimates 328.053 mW and a 34.789 °C junction temperature at 25 °C ambient; these values depend on the tool's activity assumptions and do not replace physical measurement.
+The system domain runs at 48 MHz with an estimated Fmax of 48.058 MHz. The HDMI domain runs at 74.25 MHz with an estimated Fmax of 75.300 MHz. Gowin power analysis estimates 350.008 mW and a 35.444 °C junction temperature at 25 °C ambient; these values depend on the tool's activity assumptions and do not replace physical measurement.
 
 ## Credits and licenses
+
+Thank you to [Vladimir Vyskocil (@vyskocil)](https://github.com/vyskocil) for smoothing, scanlines and HDMI improvements in [NanoQL's first pull request](https://github.com/pR-0000/NanoQL/pull/1). I also want to thank him for his extensive testing, especially on macOS, and his many suggestions that helped improve NanoQL.
 
 NanoQL derives from [QL_MiSTer](https://github.com/MiSTer-devel/QL_MiSTer), [the MiST QL core](https://github.com/mist-devel/ql), [MiSTeryNano](https://github.com/MiSTle-Dev/MiSTeryNano), and [NanoMig](https://github.com/MiSTle-Dev/NanoMig).
 

@@ -203,6 +203,8 @@ module nanoql_top(
     wire companion_sd_iack;
     wire [1:0] companion_system_reset;
     wire [2:0] companion_video_mode;
+    wire       companion_video_smooth;
+    wire [1:0] companion_video_scan;
     wire [1:0] companion_ram_config;
     wire [1:0] companion_cpu_speed;
     wire companion_microdrive_turbo;
@@ -603,6 +605,8 @@ module nanoql_top(
         .buttons({1'b0, key_s1_latched}),
         .system_reset(companion_system_reset),
         .video_mode(companion_video_mode),
+        .video_smooth(companion_video_smooth),
+        .video_scan(companion_video_scan),
         .ram_config(companion_ram_config),
         .cpu_speed(companion_cpu_speed),
         .microdrive_turbo(companion_microdrive_turbo),
@@ -974,7 +978,7 @@ module nanoql_top(
         .clk(clk_pixel),
         .reset(video_reset),
         .core_reset(ql_system_reset),
-        .ql_ce_10m5(ql_native_ce),
+        .ql_ce_10m5(ql_native_ce && !companion_execution_paused),
         .image_mounted(companion_image_mounted_stable[3]),
         .image_size(qsound_image_size),
         .sd_read_start(qsound_sd_read_start),
@@ -1039,6 +1043,8 @@ module nanoql_top(
         .reset(video_reset),
         .core_reset(ql_system_reset),
         .video_mode(companion_video_mode),
+        .video_smooth(companion_video_smooth),
+        .video_scan(companion_video_scan),
         .snapshot_valid(video_snapshot_valid),
         .snapshot_base(video_snapshot_base),
         .snapshot_buffer_select(video_snapshot_buffer_select),
@@ -1275,7 +1281,7 @@ module nanoql_top(
     ql_zx8302 zx8302 (
         .clk(clk_pixel),
         .reset(ql_system_reset),
-        .ce_11m(ipc_ce_11m),
+        .ce_11m(ipc_ce_11m && !companion_execution_paused),
         .ce_bus_n(cpu_ce_bus_n),
         .vs(ql_native_vs),
         .keyboard_matrix(companion_keyboard_matrix),
@@ -1762,6 +1768,7 @@ module nanoql_top(
         .reset(video_reset),
         .video_60hz(companion_video_mode >= 3'd3),
         .rgb(osd_rgb),
+        .paused(companion_execution_paused),
         // HDMI is the board's common audio output. The original QL speaker
         // and QSound jack remain logically independent before this mix.
         .ql_audio(ql_audio),
